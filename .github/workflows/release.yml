@@ -1,0 +1,55 @@
+name: Release
+
+# Compila BoxStart e pubblica una release con .deb, .rpm e binario
+# ogni volta che viene inviato un tag vX.Y.Z.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag da pubblicare (es. v1.0.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installa Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Strumenti di pacchettizzazione
+        run: cargo install cargo-deb cargo-generate-rpm --locked
+
+      - name: Test
+        run: cargo test --release
+
+      - name: Compila e crea i pacchetti
+        run: |
+          VERSION="${TAG#v}"
+          cargo build --release
+          cargo deb --no-build
+          cargo generate-rpm
+          mkdir -p dist "boxstart-${VERSION}-x86_64-linux"
+          cp target/release/boxstart LICENSE README.md assets/boxstart.desktop assets/boxstart.png "boxstart-${VERSION}-x86_64-linux/"
+          tar czf "dist/boxstart-${VERSION}-x86_64-linux.tar.gz" "boxstart-${VERSION}-x86_64-linux"
+          cp target/debian/*.deb target/generate-rpm/*.rpm dist/
+          cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Pubblica la release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: BoxStart ${{ env.TAG }}
+          body_path: .github/release-notes/${{ env.TAG }}.md
+          files: dist/*

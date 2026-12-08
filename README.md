@@ -86,5 +86,10 @@ The interface is in Italian when the system language is Italian, and in English 
 Install with `sudo apt install ./boxstart_*.deb` (Ubuntu) or `sudo dnf install ./boxstart-*.rpm`
 (Fedora), or build from source with `cargo build --release`.
 
+### Pubblicare una nuova versione
+Aggiorna `version` in `Cargo.toml`, scrivi le note in `.github/release-notes/vX.Y.Z.md`, poi
+`git tag vX.Y.Z && git push origin vX.Y.Z`: GitHub Actions compila e pubblica la release
+con `.deb`, `.rpm`, binario e somme SHA256.
+
 ## Licenza / License
 [MIT](LICENSE) © 2026 Marco Giannini — [Marco's Box](https://www.marcosbox.com)
