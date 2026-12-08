@@ -11,8 +11,10 @@
 <i>Linux post-installation in one click, following Marco's Box guides.</i></p>
 
 <p align="center">
-  <img src="docs/screenshot-ubuntu.png" alt="BoxStart su Ubuntu" width="49%">
-  <img src="docs/screenshot-fedora.png" alt="BoxStart su Fedora" width="49%">
+  <img src="docs/screenshot-benvenuto.png" alt="Schermata di benvenuto" width="49%">
+  <img src="docs/screenshot-ubuntu.png" alt="BoxStart su Ubuntu (tema scuro)" width="49%">
+  <img src="docs/screenshot-fedora.png" alt="BoxStart su Fedora (tema chiaro)" width="49%">
+  <img src="docs/screenshot-english.png" alt="BoxStart in inglese" width="49%">
 </p>
 
 ---
@@ -34,6 +36,11 @@ installarli, reinstallarli o rimuoverli con un clic, senza aprire il terminale. 
 
 ### Funzioni
 - Riconoscimento automatico della distribuzione (`/etc/os-release`) e proposta della guida giusta.
+- Schermata di benvenuto con i passaggi consigliati da installare in un clic.
+- Aspetto in stile GNOME/libadwaita, con tema chiaro/scuro che segue quello di GNOME (o scelto a mano)
+  e il carattere di sistema.
+- Icone vere dei programmi installati, schede a griglia e avanzamento per categoria.
+- Barra di stato con percentuale di avanzamento, registro a scomparsa e notifica di sistema a fine lavoro.
 - Stato di ogni voce (installata / non installata, attiva / non attiva).
 - Installazione singola o multipla: la password di amministratore viene chiesta una sola volta (pkexec).
 - Rimozione e disattivazione, con richiesta di conferma.

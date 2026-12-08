@@ -89,6 +89,18 @@ pub struct JobState {
     pub log: Vec<String>,
     pub last_ok: Option<bool>,
     pub current: String,
+    pub total: usize,
+    pub step: usize,
+}
+
+impl JobState {
+    /// Avanzamento 0..1 dell'operazione in corso.
+    pub fn progress(&self) -> f32 {
+        if self.total == 0 {
+            return 0.0;
+        }
+        ((self.step.saturating_sub(1)) as f32 / self.total as f32).clamp(0.0, 1.0)
+    }
 }
 
 pub type Shared = Arc<Mutex<JobState>>;
@@ -103,6 +115,8 @@ pub fn run_steps(state: Shared, ctx: egui::Context, steps: Vec<(String, String)>
         }
         s.running = true;
         s.last_ok = None;
+        s.total = steps.len();
+        s.step = 0;
         s.current = steps.first().map(|x| x.0.clone()).unwrap_or_default();
         s.log.push(String::new());
         s.log.push(if crate::i18n::is_it() { format!("━━━ Avvio di {} operazioni ━━━", steps.len()) } else { format!("━━━ Starting {} operations ━━━", steps.len()) });
@@ -125,6 +139,7 @@ pub fn run_steps(state: Shared, ctx: egui::Context, steps: Vec<(String, String)>
             let mut s = state.lock().unwrap();
             if let Some(t) = line.strip_prefix("@@STEP ") {
                 s.current = t.to_string();
+                s.step += 1;
                 s.log.push(format!("▶ {t}"));
             } else {
                 s.log.push(line);
@@ -193,9 +208,27 @@ pub fn run_steps(state: Shared, ctx: egui::Context, steps: Vec<(String, String)>
                 tr!("━━━ Terminato con errori ✖ ━━━", "━━━ Finished with errors ✖ ━━━").into()
             });
         }
+        notify(ok);
         on_done();
         ctx.request_repaint();
     });
+}
+
+/// Notifica di sistema a fine lavoro (notify-send, se disponibile).
+fn notify(ok: bool) {
+    let (title, body) = if ok {
+        (tr!("BoxStart: operazione completata", "BoxStart: operation completed"), tr!("Tutto è andato a buon fine.", "Everything went fine."))
+    } else {
+        (
+            tr!("BoxStart: operazione non riuscita", "BoxStart: operation failed"),
+            tr!("Alcuni passaggi non sono andati a buon fine: apri il registro per i dettagli.", "Some steps failed: open the log for details."),
+        )
+    };
+    let _ = Command::new("notify-send")
+        .args(["-a", "BoxStart", "-i", "boxstart", title, body])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
 }
 
 pub fn open_url(url: &str) {
@@ -239,6 +272,7 @@ pub struct OsInfo {
     pub pretty: String,
     pub id: String,
     pub version_id: String,
+    pub logo: String,
     pub family: Option<Family>,
 }
 
@@ -273,6 +307,7 @@ pub fn parse_os_release(text: &str) -> OsInfo {
         pretty: if pretty.is_empty() { tr!("sconosciuto", "unknown").into() } else { pretty },
         id,
         version_id: get("VERSION_ID"),
+        logo: get("LOGO"),
         family,
     }
 }

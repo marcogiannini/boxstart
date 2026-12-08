@@ -1,6 +1,6 @@
 [package]
 name = "boxstart"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 description = "La post-installazione di Linux in un clic, secondo le guide di Marco's Box."
 authors = ["Marco Giannini - Marco's Box"]
@@ -11,8 +11,10 @@ readme = "README.md"
 keywords = ["ubuntu", "fedora", "post-install", "gui", "marcosbox"]
 
 [dependencies]
+ab_glyph = "0.2"
 eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
+resvg = { version = "0.45", default-features = false }
 
 [profile.release]
 lto = true
@@ -33,7 +35,7 @@ reinstallare o rimuovere con un clic."""
 section = "admin"
 priority = "optional"
 depends = "$auto, libgl1, libegl1, libxkbcommon0, pkexec | policykit-1, zenity, wget, xdg-utils, xdg-user-dirs"
-recommends = "snapd"
+recommends = "snapd, libnotify-bin"
 assets = [
   ["target/release/boxstart", "usr/bin/", "755"],
   ["assets/boxstart.desktop", "usr/share/applications/", "644"],

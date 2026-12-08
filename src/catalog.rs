@@ -90,6 +90,8 @@ pub struct Guide {
     pub local_pkg_cmd: &'static str,
     pub categories: &'static [(&'static str, &'static str)],
     pub items: &'static [Item],
+    /// Elementi proposti nella schermata di benvenuto («Installa il consigliato»).
+    pub recommended: &'static [&'static str],
 }
 
 pub static GUIDES: &[Guide] = &[
@@ -115,6 +117,7 @@ pub static GUIDES: &[Guide] = &[
             ("Suggerimenti", "ℹ"),
         ],
         items: UBUNTU_ITEMS,
+        recommended: &["update", "restricted", "fonts", "curl", "libfuse2", "vlc"],
     },
     Guide {
         family: Family::Fedora,
@@ -132,6 +135,7 @@ pub static GUIDES: &[Guide] = &[
             ("GNOME", "🎨"),
         ],
         items: FEDORA_ITEMS,
+        recommended: &["f-rpmfusion", "f-flathub", "f-update", "f-ffmpeg", "f-multimedia", "f-archivi"],
     },
 ];
 

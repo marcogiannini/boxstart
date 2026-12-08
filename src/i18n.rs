@@ -109,7 +109,7 @@ pub fn category(key: &str) -> &str {
         "Browser" => "Browsers",
         "P2P" => "P2P",
         "Ufficio e grafica" => "Office and graphics",
-        "Svago e multimedia" => "Media and entertainment",
+        "Svago e multimedia" => "Multimedia",
         "Coding" => "Coding",
         "Giochi" => "Gaming",
         "Utility" => "Utilities",
