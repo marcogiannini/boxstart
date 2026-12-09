@@ -93,6 +93,7 @@ scegliendo il pacchetto giusto per la distribuzione e l'architettura.
 - «Mostra i comandi» per vedere esattamente cosa viene eseguito.
 - Installazione di pacchetti `.deb` / `.rpm` scaricati a mano (Vivaldi, Edge, Opera GX…).
 - Interfaccia in italiano se la lingua di sistema è l'italiano, in inglese per tutte le altre.
+- Aggiornamento automatico: avvisa quando esce una nuova versione e la installa con un clic.
 - Se consulti la guida di un'altra distribuzione, l'installazione viene disattivata per sicurezza.
 
 <p align="center">
@@ -101,21 +102,31 @@ scegliendo il pacchetto giusto per la distribuzione e l'architettura.
 </p>
 
 ### Installazione
-Scarica il pacchetto dalla pagina [Releases](https://github.com/marcogiannini/boxstart/releases/latest).
+I comandi qui sotto scaricano sempre l'ultima versione, qualunque sia il suo numero.
 
 **Ubuntu e derivate**
 ```bash
-sudo apt install ./boxstart_1.4.0-1_amd64.deb
+wget https://github.com/marcogiannini/boxstart/releases/latest/download/boxstart_amd64.deb
+sudo apt install ./boxstart_amd64.deb
 ```
 **Fedora e derivate**
 ```bash
-sudo dnf install ./boxstart-1.4.0-1.x86_64.rpm
+sudo dnf install https://github.com/marcogiannini/boxstart/releases/latest/download/boxstart.x86_64.rpm
 ```
-**Binario (qualsiasi distro x86_64)**
+**Binario portabile (qualsiasi distro x86_64)**
 ```bash
-tar xzf boxstart-1.4.0-x86_64-linux.tar.gz
-./boxstart-1.4.0-x86_64-linux/boxstart
+wget https://github.com/marcogiannini/boxstart/releases/latest/download/boxstart-x86_64-linux.tar.gz
+tar xzf boxstart-x86_64-linux.tar.gz
+./boxstart/boxstart
 ```
+Ogni release contiene anche i file con il numero di versione nel nome, per chi vuole una versione precisa:
+[pagina delle release](https://github.com/marcogiannini/boxstart/releases).
+
+### Aggiornamenti
+All'avvio BoxStart controlla se è uscita una nuova versione (si può disattivare dal menu ☰ → «Controlla
+all'avvio», e controllare a mano con «Controlla aggiornamenti»). Se l'hai installato da `.deb` o `.rpm`,
+«Aggiorna ora» scarica e installa il nuovo pacchetto con il gestore pacchetti del sistema; poi basta
+riavviare BoxStart. La versione portabile apre invece la pagina di download.
 
 ### Compilare da sorgente
 Serve Rust 1.85 o successivo ([rustup.rs](https://rustup.rs)).
@@ -138,6 +149,7 @@ cargo generate-rpm             # pacchetto .rpm in target/generate-rpm/
 | `src/runner.rs` | rilevamento della distro, verifica di cosa è installato, esecuzione dei comandi con pkexec |
 | `src/theme.rs` | palette chiara/scura, font di sistema, tema di GNOME, impostazioni |
 | `src/icons.rs` | ricerca delle icone dei programmi nel sistema |
+| `src/update.rs` | controllo e installazione degli aggiornamenti di BoxStart |
 | `src/main.rs` | interfaccia grafica |
 
 Per provare l'interfaccia simulando un'altra distro o lingua:

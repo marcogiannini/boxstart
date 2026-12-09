@@ -260,11 +260,12 @@ pub fn system_prefers_dark() -> Option<bool> {
 pub struct Settings {
     pub theme: ThemeMode,
     pub show_welcome: bool,
+    pub check_updates: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: ThemeMode::Auto, show_welcome: true }
+        Self { theme: ThemeMode::Auto, show_welcome: true, check_updates: true }
     }
 }
 
@@ -284,6 +285,7 @@ impl Settings {
                     match k.trim() {
                         "theme" => s.theme = ThemeMode::parse(v),
                         "show_welcome" => s.show_welcome = v.trim() != "false",
+                        "check_updates" => s.check_updates = v.trim() != "false",
                         _ => {}
                     }
                 }
@@ -299,7 +301,12 @@ impl Settings {
             }
             let _ = std::fs::write(
                 p,
-                format!("theme={}\nshow_welcome={}\n", self.theme.as_str(), self.show_welcome),
+                format!(
+                    "theme={}\nshow_welcome={}\ncheck_updates={}\n",
+                    self.theme.as_str(),
+                    self.show_welcome,
+                    self.check_updates
+                ),
             );
         }
     }

@@ -44,6 +44,11 @@ jobs:
           cp target/release/boxstart LICENSE README.md assets/boxstart.desktop assets/boxstart.png "boxstart-${VERSION}-x86_64-linux/"
           tar czf "dist/boxstart-${VERSION}-x86_64-linux.tar.gz" "boxstart-${VERSION}-x86_64-linux"
           cp target/debian/*.deb target/generate-rpm/*.rpm dist/
+          # copie con nome fisso: i link .../releases/latest/download/<nome> valgono per ogni versione
+          cp target/debian/*.deb dist/boxstart_amd64.deb
+          cp target/generate-rpm/*.rpm dist/boxstart.x86_64.rpm
+          mkdir -p boxstart && cp target/release/boxstart LICENSE README.md assets/boxstart.desktop assets/boxstart.png boxstart/
+          tar czf dist/boxstart-x86_64-linux.tar.gz boxstart
           cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
 
       - name: Pubblica la release

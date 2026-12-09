@@ -10,6 +10,7 @@ mod catalog;
 mod icons;
 mod runner;
 mod theme;
+mod update;
 
 use catalog::{Check, Family, GUIDES, Guide, Item, Kind, REPO_URL, SITE_URL};
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, RichText, Sense, Stroke, TextureHandle, Vec2};
@@ -92,6 +93,14 @@ struct App {
     welcome: bool,
     welcome_sel: Option<HashSet<&'static str>>,
     last_ok_seen: Option<bool>,
+    /// Aggiornamenti di BoxStart: nuova versione trovata, controllo in corso, stato dell'installazione.
+    update_found: Arc<Mutex<Option<update::Available>>>,
+    update_checking: Arc<Mutex<bool>>,
+    update_manual: bool,
+    update_dismissed: bool,
+    updating: bool,
+    update_done: Option<String>,
+    install_kind: update::InstallKind,
 }
 
 impl App {
@@ -146,7 +155,17 @@ impl App {
             pending_local: false,
             welcome_sel: None,
             last_ok_seen: None,
+            update_found: Arc::new(Mutex::new(None)),
+            update_checking: Arc::new(Mutex::new(false)),
+            update_manual: false,
+            update_dismissed: false,
+            updating: false,
+            update_done: None,
+            install_kind: update::install_kind(),
         };
+        if app.settings.check_updates {
+            app.check_updates(ctx);
+        }
         app.pal = theme::palette(app.want_dark());
         theme::apply(ctx, &app.pal);
         app.refresh(ctx);
@@ -170,6 +189,106 @@ impl App {
             }
         }
         app
+    }
+
+    /// Controlla in background se è uscita una nuova versione di BoxStart.
+    fn check_updates(&self, ctx: &egui::Context) {
+        let found = self.update_found.clone();
+        let checking = self.update_checking.clone();
+        if std::mem::replace(&mut *checking.lock().unwrap(), true) {
+            return;
+        }
+        let c = ctx.clone();
+        std::thread::spawn(move || {
+            let r = update::check(VERSION);
+            *found.lock().unwrap() = r;
+            *checking.lock().unwrap() = false;
+            c.request_repaint();
+        });
+    }
+
+    /// Avvia l'installazione dell'ultima versione di BoxStart.
+    fn start_update(&mut self, ctx: &egui::Context) {
+        let Some(script) = update::install_script(self.install_kind) else {
+            runner::open_url(update::RELEASES_URL);
+            return;
+        };
+        let v = self.update_found.lock().unwrap().as_ref().map(|a| a.version.clone()).unwrap_or_default();
+        self.updating = true;
+        self.log_open = true;
+        self.welcome = false;
+        let title = if i18n::is_it() { format!("Aggiornamento di BoxStart alla {v}") } else { format!("Updating BoxStart to {v}") };
+        runner::run_steps(self.job.clone(), ctx.clone(), vec![(title, script)], || {});
+    }
+
+    /// Barra in cima alla finestra per gli aggiornamenti di BoxStart.
+    fn update_bar(&mut self, ctx: &egui::Context, busy: bool) {
+        let pal = self.pal;
+        let found = self.update_found.lock().unwrap().clone();
+        let checking = *self.update_checking.lock().unwrap();
+
+        // fine del controllo manuale: comunica il risultato
+        if self.update_manual && !checking {
+            self.update_manual = false;
+            if found.is_none() {
+                self.job.lock().unwrap().log.push(if i18n::is_it() {
+                    format!("✔ Stai già usando l'ultima versione di BoxStart ({VERSION}).")
+                } else {
+                    format!("✔ You are already using the latest BoxStart ({VERSION}).")
+                });
+                self.log_open = true;
+            } else {
+                self.update_dismissed = false;
+            }
+        }
+
+        let show_done = self.update_done.is_some();
+        let show_found = found.is_some() && !self.update_dismissed && !show_done;
+        if !show_done && !show_found {
+            return;
+        }
+        egui::TopBottomPanel::top("update")
+            .frame(egui::Frame::new().fill(pal.accent_bg.gamma_multiply(if pal.dark { 0.25 } else { 0.12 })).inner_margin(egui::Margin::symmetric(16, 7)))
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    if let Some(v) = &self.update_done {
+                        let t = if i18n::is_it() {
+                            format!("✔ BoxStart è stato aggiornato alla versione {v}. Riavvialo per usarla.")
+                        } else {
+                            format!("✔ BoxStart was updated to version {v}. Restart it to use it.")
+                        };
+                        ui.label(RichText::new(t).color(pal.text).family(theme::bold()));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.add(self.primary_button(tr!("↻ Riavvia BoxStart", "↻ Restart BoxStart"))).clicked() {
+                                update::restart();
+                            }
+                        });
+                    } else if let Some(a) = &found {
+                        let t = if i18n::is_it() {
+                            format!("È disponibile BoxStart {} (stai usando la {VERSION}).", a.version)
+                        } else {
+                            format!("BoxStart {} is available (you are using {VERSION}).", a.version)
+                        };
+                        ui.label(RichText::new(t).color(pal.text).family(theme::bold()));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.button(tr!("Più tardi", "Later")).clicked() {
+                                self.update_dismissed = true;
+                            }
+                            if ui.button(tr!("Novità", "What's new")).clicked() {
+                                runner::open_url(update::RELEASES_URL);
+                            }
+                            let label = if self.install_kind == update::InstallKind::Portable {
+                                tr!("⬇ Scarica", "⬇ Download")
+                            } else {
+                                tr!("⬇ Aggiorna ora", "⬇ Update now")
+                            };
+                            if ui.add_enabled(!busy, self.primary_button(label)).clicked() {
+                                self.start_update(ctx);
+                            }
+                        });
+                    }
+                });
+            });
     }
 
     fn g(&self) -> &'static Guide {
@@ -453,6 +572,16 @@ impl App {
                         ui.close_menu();
                     }
                     ui.checkbox(&mut self.show_commands, tr!("Mostra i comandi", "Show commands"));
+                    ui.separator();
+                    let checking = *self.update_checking.lock().unwrap();
+                    if ui.add_enabled(!checking && !busy, egui::Button::new(tr!("⬆ Controlla aggiornamenti", "⬆ Check for updates"))).clicked() {
+                        self.update_manual = true;
+                        self.check_updates(&ctx);
+                        ui.close_menu();
+                    }
+                    if ui.checkbox(&mut self.settings.check_updates, tr!("Controlla all'avvio", "Check at startup")).changed() {
+                        self.settings.save();
+                    }
                     ui.separator();
                     ui.label(RichText::new(tr!("Aspetto", "Appearance")).size(12.0).color(self.pal.muted));
                     let before = self.settings.theme;
@@ -1083,6 +1212,12 @@ impl App {
             if last_ok == Some(false) {
                 self.log_open = true;
             }
+            if self.updating && last_ok.is_some() {
+                self.updating = false;
+                if last_ok == Some(true) {
+                    self.update_done = self.update_found.lock().unwrap().as_ref().map(|a| a.version.clone());
+                }
+            }
             self.last_ok_seen = last_ok;
         }
         ui.horizontal(|ui| {
@@ -1263,6 +1398,8 @@ impl eframe::App for App {
         egui::TopBottomPanel::top("header")
             .frame(egui::Frame::new().fill(pal.header).inner_margin(egui::Margin::symmetric(14, 8)).stroke(Stroke::new(1.0_f32, pal.border)))
             .show(ctx, |ui| self.header(ui, busy));
+
+        self.update_bar(ctx, busy);
 
         if let Some((fg, bg, text)) = self.banner() {
             egui::TopBottomPanel::top("banner").frame(egui::Frame::new().fill(bg).inner_margin(egui::Margin::symmetric(16, 7))).show(ctx, |ui| {
