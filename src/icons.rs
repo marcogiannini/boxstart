@@ -63,6 +63,13 @@ fn icon_dirs() -> Vec<PathBuf> {
 
 fn find_file(id: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
     let (names, snap) = names(id);
+    // app ArtCraft (flatpak ai.storyteller.<app>)
+    let flatpak_name = match id {
+        "ac-printcraft" => Some("ai.storyteller.pdfcraft".to_string()),
+        _ => id.strip_prefix("ac-").map(|a| format!("ai.storyteller.{a}")),
+    };
+    let owned: Vec<String> = flatpak_name.into_iter().chain(names.iter().map(|s| s.to_string())).collect();
+    let names = &owned;
     if let Some(snap) = snap {
         let gui = PathBuf::from(format!("/snap/{snap}/current/meta/gui"));
         if let Ok(rd) = std::fs::read_dir(&gui) {

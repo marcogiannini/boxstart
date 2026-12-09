@@ -15,6 +15,7 @@
   <img src="docs/screenshot-ubuntu.png" alt="BoxStart su Ubuntu (tema scuro)" width="49%">
   <img src="docs/screenshot-fedora.png" alt="BoxStart su Fedora (tema chiaro)" width="49%">
   <img src="docs/screenshot-english.png" alt="BoxStart in inglese" width="49%">
+  <img src="docs/screenshot-artcraft.png" alt="Le app di ArtCraft" width="49%">
 </p>
 
 ---
@@ -31,8 +32,10 @@ installarli, reinstallarli o rimuoverli con un clic, senza aprire il terminale. 
 ### Guide supportate
 | Distribuzione | Guida |
 |---|---|
-| Ubuntu (e derivate: Linux Mint, Zorin OS, Pop!_OS…) | [Ubuntu 26.04 LTS: guida post installazione](https://www.marcosbox.com/2026/04/28/ubuntu-26-04-lts-guida-post-installazione/) |
-| Fedora (e derivate) | [Fedora 42: guida post installazione](https://www.marcosbox.com/2025/04/15/fedora-42-guida-post-installazione/) |
+| Ubuntu 22.04 LTS, 24.04 LTS, 26.04 LTS e 26.10 (e derivate: Linux Mint, Zorin OS, Pop!_OS…) | [Ubuntu 26.04 LTS: guida post installazione](https://www.marcosbox.com/2026/04/28/ubuntu-26-04-lts-guida-post-installazione/) |
+| Fedora 44 e 45 (e derivate) | [Fedora 42: guida post installazione](https://www.marcosbox.com/2025/04/15/fedora-42-guida-post-installazione/) |
+
+Su versioni non più supportate BoxStart funziona lo stesso, ma mostra un avviso.
 
 ### Funzioni
 - Riconoscimento automatico della distribuzione (`/etc/os-release`) e proposta della guida giusta.
@@ -46,6 +49,11 @@ installarli, reinstallarli o rimuoverli con un clic, senza aprire il terminale. 
 - Rimozione e disattivazione, con richiesta di conferma.
 - Registro in tempo reale e opzione «Mostra comandi» per vedere esattamente cosa viene eseguito.
 - Installazione di pacchetti `.deb` / `.rpm` scaricati a mano (per Vivaldi, Edge, Opera GX…).
+- Le 12 app di [ArtCraft](https://github.com/storytold) in formato Flatpak (PhotoCraft, VectorCraft, FilmCraft,
+  LightCraft, EffectCraft, DesignCraft, PrintCraft, WordCraft, GridCraft, DeckCraft, CADCraft, SoundCraft),
+  scaricate dall'ultima release su GitHub.
+- I font [Aptos di Microsoft](https://www.microsoft.com/en-us/download/details.aspx?id=106087), il carattere
+  predefinito di Office.
 - Interfaccia in italiano se la lingua di sistema è l'italiano, in inglese per tutte le altre.
 - Per sicurezza, se consulti la guida di un'altra distribuzione l'installazione viene disattivata.
 
@@ -54,16 +62,16 @@ Scarica il pacchetto dalla pagina [Releases](https://github.com/marcogiannini/bo
 
 **Ubuntu e derivate**
 ```bash
-sudo apt install ./boxstart_1.0.0-1_amd64.deb
+sudo apt install ./boxstart_1.2.0-1_amd64.deb
 ```
 **Fedora e derivate**
 ```bash
-sudo dnf install ./boxstart-1.0.0-1.x86_64.rpm
+sudo dnf install ./boxstart-1.2.0-1.x86_64.rpm
 ```
 **Binario (qualsiasi distro)**
 ```bash
-tar xzf boxstart-1.0.0-x86_64-linux.tar.gz
-./boxstart-1.0.0-x86_64-linux/boxstart
+tar xzf boxstart-1.2.0-x86_64-linux.tar.gz
+./boxstart-1.2.0-x86_64-linux/boxstart
 ```
 
 ### Compilare da sorgente

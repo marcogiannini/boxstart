@@ -52,11 +52,11 @@ fn installed_snap() -> HashSet<String> {
 }
 
 /// Calcola lo stato di tutti gli elementi del catalogo.
-pub fn detect_all(items: &'static [Item]) -> HashMap<&'static str, Status> {
+pub fn detect_all(items: Vec<&'static Item>) -> HashMap<&'static str, Status> {
     let apt = installed_pkgs();
     let snap = installed_snap();
     items
-        .iter()
+        .into_iter()
         .map(|it| {
             let st = match it.check {
                 Check::Pkg(p) => p.iter().all(|x| apt.contains(*x)),

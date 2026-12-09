@@ -86,12 +86,37 @@ pub struct Guide {
     pub url: &'static str,
     /// Versione della distro per cui è stata scritta la guida.
     pub version: &'static str,
+    /// Versioni della distro attualmente supportate da BoxStart.
+    pub supported: &'static [&'static str],
+    /// Etichetta breve delle versioni supportate (per il selettore).
+    pub range: &'static str,
     pub local_pkg_ext: &'static str,
     pub local_pkg_cmd: &'static str,
     pub categories: &'static [(&'static str, &'static str)],
-    pub items: &'static [Item],
+    /// Gruppi di elementi del catalogo (la guida e le aggiunte comuni).
+    pub groups: &'static [&'static [Item]],
     /// Elementi proposti nella schermata di benvenuto («Installa il consigliato»).
     pub recommended: &'static [&'static str],
+}
+
+impl Guide {
+    /// Tutti gli elementi della guida, nell'ordine in cui vanno mostrati e installati.
+    pub fn items(&'static self) -> impl Iterator<Item = &'static Item> + Clone {
+        self.groups.iter().flat_map(|g| g.iter())
+    }
+
+    /// Elementi ordinati come le categorie (ordine di visualizzazione e di installazione).
+    pub fn ordered(&'static self) -> Vec<&'static Item> {
+        let mut v = Vec::new();
+        for (c, _) in self.categories {
+            v.extend(self.items().filter(|i| i.category == *c));
+        }
+        v
+    }
+
+    pub fn find(&'static self, id: &str) -> Option<&'static Item> {
+        self.items().find(|i| i.id == id)
+    }
 }
 
 pub static GUIDES: &[Guide] = &[
@@ -101,6 +126,8 @@ pub static GUIDES: &[Guide] = &[
         title: "Ubuntu 26.04 LTS: guida post installazione",
         url: "https://www.marcosbox.com/2026/04/28/ubuntu-26-04-lts-guida-post-installazione/",
         version: "26.04",
+        supported: &["22.04", "24.04", "26.04", "26.10"],
+        range: "22.04 – 26.10",
         local_pkg_ext: "deb",
         local_pkg_cmd: "export DEBIAN_FRONTEND=noninteractive; apt-get install -y",
         categories: &[
@@ -115,8 +142,9 @@ pub static GUIDES: &[Guide] = &[
             ("Giochi", "🎮"),
             ("Utility", "🔧"),
             ("Suggerimenti", "ℹ"),
+            ("ArtCraft", "🎨"),
         ],
-        items: UBUNTU_ITEMS,
+        groups: &[UBUNTU_ITEMS, UBUNTU_EXTRA, ARTCRAFT_ITEMS],
         recommended: &["update", "restricted", "fonts", "curl", "libfuse2", "vlc"],
     },
     Guide {
@@ -125,6 +153,8 @@ pub static GUIDES: &[Guide] = &[
         title: "Fedora 42: guida post installazione",
         url: "https://www.marcosbox.com/2025/04/15/fedora-42-guida-post-installazione/",
         version: "42",
+        supported: &["44", "45"],
+        range: "44 – 45",
         local_pkg_ext: "rpm",
         local_pkg_cmd: "dnf install -y",
         categories: &[
@@ -132,9 +162,10 @@ pub static GUIDES: &[Guide] = &[
             ("Codec multimediali", "🎬"),
             ("File compressi", "📦"),
             ("Extra", "★"),
-            ("GNOME", "🎨"),
+            ("GNOME", "🖥"),
+            ("ArtCraft", "🎨"),
         ],
-        items: FEDORA_ITEMS,
+        groups: &[FEDORA_ITEMS, FEDORA_EXTRA, ARTCRAFT_ITEMS],
         recommended: &["f-rpmfusion", "f-flathub", "f-update", "f-ffmpeg", "f-multimedia", "f-archivi"],
     },
 ];
@@ -173,7 +204,7 @@ pub const FEDORA_ITEMS: &[Item] = &[
         id: "f-flathub",
         name: "Flathub",
         category: "Repository e aggiornamenti",
-        kind: Kind::Flatpak,
+        kind: Kind::Repo,
         description: "Abilita Flathub, il principale archivio di applicazioni Flatpak, così da trovarle anche in GNOME Software.",
         check: Check::Shell("flatpak remotes --columns=name 2>/dev/null | grep -qx flathub"),
         install: "flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo",
@@ -189,7 +220,7 @@ pub const FEDORA_ITEMS: &[Item] = &[
         kind: Kind::System,
         description: "Scarica tutti gli aggiornamenti disponibili per applicarli al riavvio, il metodo più sicuro per il primo aggiornamento dopo l'installazione.",
         check: Check::None,
-        install: "dnf offline-upgrade download -y",
+        install: "dnf offline-upgrade download -y || dnf upgrade --offline -y",
         remove: "",
         url: "",
         confirm: "",
@@ -202,7 +233,7 @@ pub const FEDORA_ITEMS: &[Item] = &[
         kind: Kind::System,
         description: "Riavvia il computer e installa gli aggiornamenti scaricati con offline-upgrade.",
         check: Check::None,
-        install: "dnf offline-upgrade reboot -y",
+        install: "dnf offline-upgrade reboot -y || dnf offline reboot -y",
         remove: "",
         url: "",
         confirm: "Il computer verrà riavviato subito per applicare gli aggiornamenti. Salva il tuo lavoro prima di continuare.",
@@ -301,7 +332,7 @@ pub const UBUNTU_ITEMS: &[Item] = &[
         kind: Kind::System,
         description: "Aggiorna l'elenco dei pacchetti, installa tutti gli aggiornamenti disponibili (dist-upgrade) e aggiorna gli snap. È il primo passo consigliato dopo l'installazione.",
         check: Check::None,
-        install: apt!("apt-get update && apt-get -y dist-upgrade && snap refresh"),
+        install: apt!("apt-get update && apt-get -y dist-upgrade && { command -v snap >/dev/null 2>&1 && snap refresh || true; }"),
         remove: "",
         url: "",
         confirm: "",
@@ -314,12 +345,16 @@ pub const UBUNTU_ITEMS: &[Item] = &[
         category: "Essenziali",
         kind: Kind::Apt,
         description: "Codec audio/video, font Microsoft, supporto a formati proprietari e archivi 7z/RAR.",
-        check: Check::Pkg(&["ubuntu-restricted-extras", "7zip", "7zip-rar"]),
+        check: Check::Shell(concat!(
+            "ok() { dpkg-query -W -f='${db:Status-Status}' \"$1\" 2>/dev/null | grep -qx installed; }; ",
+            "ok ubuntu-restricted-extras && { ok 7zip || ok p7zip-full; }"
+        )),
         install: apt!(
             "echo 'ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true' | debconf-set-selections; ",
-            "apt-get update && apt-get install -y ubuntu-restricted-extras 7zip 7zip-rar"
+            "apt-get update && apt-get install -y ubuntu-restricted-extras && ",
+            "{ apt-get install -y 7zip 7zip-rar || apt-get install -y 7zip || apt-get install -y p7zip-full p7zip-rar; }"
         ),
-        remove: apt!("apt-get remove -y ubuntu-restricted-extras 7zip-rar"),
+        remove: apt!("apt-get remove -y ubuntu-restricted-extras 7zip-rar p7zip-rar"),
         url: "",
         confirm: "",
         tip: "L'EULA dei font Microsoft (ttf-mscorefonts-installer) viene accettata automaticamente.",
@@ -352,13 +387,13 @@ pub const UBUNTU_ITEMS: &[Item] = &[
     },
     Item {
         id: "java",
-        name: "Java (OpenJDK 25 JRE)",
+        name: "Java (OpenJDK)",
         category: "Essenziali",
         kind: Kind::Apt,
         description: "Ambiente di esecuzione Java, necessario per numerosi programmi (anche professionali).",
-        check: Check::Pkg(&["openjdk-25-jre"]),
-        install: apt!("apt-get install -y openjdk-25-jre"),
-        remove: apt!("apt-get remove -y openjdk-25-jre"),
+        check: Check::PkgAny(&["openjdk-25-jre", "openjdk-21-jre", "default-jre"]),
+        install: apt!("apt-get install -y openjdk-25-jre || apt-get install -y openjdk-21-jre || apt-get install -y default-jre"),
+        remove: apt!("apt-get remove -y openjdk-25-jre openjdk-21-jre default-jre"),
         url: "",
         confirm: "",
         tip: "",
@@ -696,3 +731,134 @@ pub const UBUNTU_ITEMS: &[Item] = &[
         tip: "",
     },
 ];
+
+// ───────────────────────── Aggiunte comuni: Flatpak, font Aptos, ArtCraft
+
+macro_rules! aptos {
+    ($category:literal) => {
+        Item {
+            id: "aptos",
+            name: "Font Aptos di Microsoft",
+            category: $category,
+            kind: Kind::Script,
+            description: "Aptos è il carattere predefinito di Microsoft Office: installarlo fa apparire i documenti di Word, Excel e PowerPoint come sono stati scritti. Il pacchetto viene scaricato dal sito di Microsoft.",
+            check: Check::Shell("ls /usr/local/share/fonts/microsoft-aptos/*.[tToO][tT][fF] >/dev/null 2>&1"),
+            install: concat!(
+                "URL='https://download.microsoft.com/download/8/6/0/860a94fa-7feb-44ef-ac79-c072d9113d69/Microsoft%20Aptos%20Fonts.zip'; ",
+                "D=/usr/local/share/fonts/microsoft-aptos; ",
+                "command -v unzip >/dev/null 2>&1 || { if command -v apt-get >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive apt-get install -y unzip; else dnf install -y unzip; fi; } || exit 1; ",
+                "T=$(mktemp -d); trap 'rm -rf \"$T\"' EXIT; ",
+                "echo \"Download: $URL\"; ",
+                "if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar -o \"$T/aptos.zip\" \"$URL\"; else wget -nv -O \"$T/aptos.zip\" \"$URL\"; fi || exit 1; ",
+                "mkdir -p \"$D\" && unzip -o -j -q \"$T/aptos.zip\" -d \"$D\" || exit 1; ",
+                "find \"$D\" -type f ! -iname '*.ttf' ! -iname '*.otf' -delete; chmod 644 \"$D\"/*; ",
+                "fc-cache -f \"$D\"; echo \"Font installati in $D: $(ls \"$D\" | wc -l)\""
+            ),
+            remove: "rm -rf /usr/local/share/fonts/microsoft-aptos && fc-cache -f",
+            url: "https://www.microsoft.com/en-us/download/details.aspx?id=106087",
+            confirm: "",
+            tip: "Si usa in LibreOffice e in tutti i programmi. Il pacchetto di Microsoft è gratuito.",
+        }
+    };
+}
+
+pub const UBUNTU_EXTRA: &[Item] = &[
+    Item {
+        id: "flatpak",
+        name: "Flatpak e Flathub",
+        category: "Essenziali",
+        kind: Kind::Repo,
+        description: "Installa Flatpak e abilita Flathub, l'archivio di applicazioni Flatpak. Serve per le app di ArtCraft e per tanti altri programmi.",
+        check: Check::Shell("command -v flatpak >/dev/null 2>&1 && flatpak remotes --columns=name 2>/dev/null | grep -qx flathub"),
+        install: apt!(
+            "apt-get update && apt-get install -y flatpak && ",
+            "flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
+        ),
+        remove: "",
+        url: "https://flathub.org/",
+        confirm: "",
+        tip: "Le applicazioni Flatpak compaiono nel menu dopo il prossimo accesso.",
+    },
+    aptos!("Essenziali"),
+];
+
+pub const FEDORA_EXTRA: &[Item] = &[aptos!("Extra")];
+
+/// Script di installazione di un'app ArtCraft: scarica il pacchetto .flatpak
+/// dall'ultima release su GitHub (storytold/<repo>) e lo installa.
+macro_rules! artcraft {
+    ($id:literal, $repo:literal, $app:literal, $name:literal, $desc:literal) => {
+        Item {
+            id: $id,
+            name: $name,
+            category: "ArtCraft",
+            kind: Kind::Flatpak,
+            description: $desc,
+            check: Check::Shell(concat!("flatpak info ai.storyteller.", $app, " >/dev/null 2>&1")),
+            install: concat!(
+                "ARCH=$(uname -m); REPO=", $repo, "; ",
+                "command -v flatpak >/dev/null 2>&1 || { if command -v apt-get >/dev/null 2>&1; then export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y flatpak; else dnf install -y flatpak; fi; } || exit 1; ",
+                "flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo; ",
+                "get() { if command -v curl >/dev/null 2>&1; then curl -fsSL -H 'Accept: application/vnd.github+json' \"$1\"; else wget -qO- \"$1\"; fi; }; ",
+                "API=https://api.github.com/repos/storytold/$REPO/releases; ",
+                "URL=$( { get \"$API/latest\"; get \"$API?per_page=20\"; } 2>/dev/null | grep -oE '\"browser_download_url\": *\"[^\"]+-linux-'\"$ARCH\"'\\.flatpak\"' | grep -v nightly | head -n1 | sed -E 's/.*\"(https[^\"]+)\"$/\\1/' ); ",
+                "[ -n \"$URL\" ] || { echo \"✖ Nessun pacchetto Flatpak per $ARCH su github.com/storytold/$REPO\"; exit 1; }; ",
+                "T=$(mktemp -d); trap 'rm -rf \"$T\"' EXIT; echo \"Download: $URL\"; ",
+                "if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar -o \"$T/app.flatpak\" \"$URL\"; else wget -nv -O \"$T/app.flatpak\" \"$URL\"; fi || exit 1; ",
+                "flatpak install -y --noninteractive --system \"$T/app.flatpak\""
+            ),
+            remove: concat!("flatpak uninstall -y --noninteractive ai.storyteller.", $app),
+            url: concat!("https://github.com/storytold/", $repo),
+            confirm: "",
+            tip: "Flatpak dall'ultima versione pubblicata su GitHub. Progetto giovane, ancora in sviluppo.",
+        }
+    };
+}
+
+pub const ARTCRAFT_ITEMS: &[Item] = &[
+    artcraft!("ac-photocraft", "photocraft", "photocraft", "PhotoCraft", "Fotoritocco e grafica raster con livelli e file PSD: alternativa libera ad Adobe Photoshop."),
+    artcraft!("ac-vectorcraft", "vectorcraft", "vectorcraft", "VectorCraft", "Grafica vettoriale e illustrazione: alternativa libera ad Adobe Illustrator."),
+    artcraft!("ac-filmcraft", "filmcraft", "filmcraft", "FilmCraft", "Montaggio video con timeline multitraccia, colore e audio: alternativa libera ad Adobe Premiere Pro."),
+    artcraft!("ac-lightcraft", "lightcraft", "lightcraft", "LightCraft", "Archivio fotografico e sviluppo dei file RAW: alternativa libera ad Adobe Lightroom."),
+    artcraft!("ac-effectcraft", "effectcraft", "effectcraft", "EffectCraft", "Grafica animata ed effetti visivi: alternativa libera ad Adobe After Effects."),
+    artcraft!("ac-designcraft", "designcraft", "designcraft", "DesignCraft", "Impaginazione per la stampa e il digitale: alternativa libera ad Adobe InDesign."),
+    artcraft!("ac-printcraft", "printcraft", "pdfcraft", "PrintCraft", "Lettura e modifica dei PDF: alternativa libera ad Adobe Acrobat."),
+    artcraft!("ac-wordcraft", "wordcraft", "wordcraft", "WordCraft", "Elaborazione testi compatibile con i file DOCX: alternativa libera a Microsoft Word."),
+    artcraft!("ac-gridcraft", "gridcraft", "gridcraft", "GridCraft", "Fogli di calcolo con formule, grafici e file XLSX: alternativa libera a Microsoft Excel."),
+    artcraft!("ac-deckcraft", "deckcraft", "deckcraft", "DeckCraft", "Presentazioni compatibili con i file PPTX: alternativa libera a Microsoft PowerPoint."),
+    artcraft!("ac-cadcraft", "cadcraft", "cadcraft", "CADCraft", "Disegno tecnico 2D in stile AutoCAD."),
+    artcraft!("ac-soundcraft", "soundcraft", "soundcraft", "SoundCraft", "Registrazione e montaggio audio multitraccia: alternativa libera ad Avid Pro Tools."),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    /// Ogni script deve essere sintatticamente valido per bash e ogni id unico nella sua guida.
+    #[test]
+    fn script_validi_e_id_unici() {
+        for g in GUIDES {
+            let mut ids = HashSet::new();
+            for it in g.items() {
+                assert!(ids.insert(it.id), "id duplicato {} in {}", it.id, g.distro);
+                assert!(g.categories.iter().any(|c| c.0 == it.category), "categoria sconosciuta {}", it.category);
+                let checks: &[&str] = match it.check {
+                    Check::Shell(s) => &[s],
+                    _ => &[],
+                };
+                for script in [it.install, it.remove].iter().chain(checks.iter()) {
+                    if script.is_empty() {
+                        continue;
+                    }
+                    let st = std::process::Command::new("bash").args(["-n", "-c", script]).status().unwrap();
+                    assert!(st.success(), "script non valido in {}: {}", it.id, script);
+                }
+            }
+            assert_eq!(g.ordered().len(), g.items().count(), "elementi fuori categoria in {}", g.distro);
+            for r in g.recommended {
+                assert!(g.find(r).is_some(), "consigliato inesistente {r}");
+            }
+        }
+    }
+}

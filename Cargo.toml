@@ -1,6 +1,6 @@
 [package]
 name = "boxstart"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2024"
 description = "La post-installazione di Linux in un clic, secondo le guide di Marco's Box."
 authors = ["Marco Giannini - Marco's Box"]
@@ -35,7 +35,7 @@ reinstallare o rimuovere con un clic."""
 section = "admin"
 priority = "optional"
 depends = "$auto, libgl1, libegl1, libxkbcommon0, pkexec | policykit-1, zenity, wget, xdg-utils, xdg-user-dirs"
-recommends = "snapd, libnotify-bin"
+recommends = "snapd, libnotify-bin, flatpak, unzip"
 assets = [
   ["target/release/boxstart", "usr/bin/", "755"],
   ["assets/boxstart.desktop", "usr/share/applications/", "644"],

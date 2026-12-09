@@ -36,6 +36,8 @@ macro_rules! tr {
     };
 }
 
+const AC_TIP: &str = "Flatpak from the latest release published on GitHub. A young project, still in development.";
+
 /// Testi inglesi degli elementi del catalogo: (nome, descrizione, suggerimento, conferma).
 fn item_en(id: &str) -> Option<(&'static str, &'static str, &'static str, &'static str)> {
     Some(match id {
@@ -44,7 +46,7 @@ fn item_en(id: &str) -> Option<(&'static str, &'static str, &'static str, &'stat
         "restricted" => ("Codecs and formats (ubuntu-restricted-extras, 7zip)", "Audio/video codecs, Microsoft fonts, support for proprietary formats and 7z/RAR archives.", "The Microsoft fonts EULA (ttf-mscorefonts-installer) is accepted automatically.", ""),
         "fonts" => ("Caladea and Carlito fonts", "Fonts metrically compatible with Cambria and Calibri: Microsoft Office documents open in LibreOffice without breaking the layout.", "", ""),
         "curl" => ("curl", "Command-line tool to transfer data to and from URLs. Also needed by the Brave install script.", "", ""),
-        "java" => ("Java (OpenJDK 25 JRE)", "Java runtime environment, required by many programs (including professional ones).", "", ""),
+        "java" => ("Java (OpenJDK)", "Java runtime environment, required by many programs (including professional ones).", "", ""),
         "libfuse2" => ("libfuse2 (AppImage support)", "Library required to run programs distributed as AppImage.", "On Ubuntu 24.04 and later the package is called libfuse2t64: the right one is chosen automatically.", ""),
         "telegram" => ("Telegram Desktop", "Official Telegram client, installed as a snap.", "Alternatively you can download the package from the official website.", ""),
         "chrome" => ("Google Chrome", "Downloads the official .deb package from Google and installs it (it also adds the repository for updates).", "", ""),
@@ -80,6 +82,21 @@ fn item_en(id: &str) -> Option<(&'static str, &'static str, &'static str, &'stat
         "f-archivi" => ("Archive support (unzip, 7z, RAR)", "Installs unzip, p7zip, p7zip-plugins and unrar to open virtually any compressed archive.", "unrar comes from RPM Fusion nonfree.", ""),
         "f-extra" => ("Fedora Post-Install Guide (extras)", "For further tweaks (drivers, firmware, performance) the guide points to a very thorough external collection.", "", ""),
         "f-gnome" => ("Let's customize GNOME a bit", "Extensions, themes and tweaks to make GNOME more comfortable, all explained in Marco's Box's dedicated article (in Italian).", "", ""),
+        // ── comuni
+        "flatpak" => ("Flatpak and Flathub", "Installs Flatpak and enables Flathub, the Flatpak app store. Needed for the ArtCraft apps and many other programs.", "Flatpak apps show up in the menu after your next login.", ""),
+        "aptos" => ("Microsoft Aptos fonts", "Aptos is the default font of Microsoft Office: installing it makes Word, Excel and PowerPoint documents look the way they were written. The package is downloaded from Microsoft's website.", "Works in LibreOffice and every other program. Microsoft's package is free.", ""),
+        "ac-photocraft" => ("PhotoCraft", "Photo editing and raster graphics with layers and PSD files: a free alternative to Adobe Photoshop.", AC_TIP, ""),
+        "ac-vectorcraft" => ("VectorCraft", "Vector graphics and illustration: a free alternative to Adobe Illustrator.", AC_TIP, ""),
+        "ac-filmcraft" => ("FilmCraft", "Video editing with a multitrack timeline, color and audio: a free alternative to Adobe Premiere Pro.", AC_TIP, ""),
+        "ac-lightcraft" => ("LightCraft", "Photo library and RAW development: a free alternative to Adobe Lightroom.", AC_TIP, ""),
+        "ac-effectcraft" => ("EffectCraft", "Motion graphics and visual effects: a free alternative to Adobe After Effects.", AC_TIP, ""),
+        "ac-designcraft" => ("DesignCraft", "Page layout for print and digital: a free alternative to Adobe InDesign.", AC_TIP, ""),
+        "ac-printcraft" => ("PrintCraft", "Reading and editing PDFs: a free alternative to Adobe Acrobat.", AC_TIP, ""),
+        "ac-wordcraft" => ("WordCraft", "Word processing compatible with DOCX files: a free alternative to Microsoft Word.", AC_TIP, ""),
+        "ac-gridcraft" => ("GridCraft", "Spreadsheets with formulas, charts and XLSX files: a free alternative to Microsoft Excel.", AC_TIP, ""),
+        "ac-deckcraft" => ("DeckCraft", "Presentations compatible with PPTX files: a free alternative to Microsoft PowerPoint.", AC_TIP, ""),
+        "ac-cadcraft" => ("CADCraft", "AutoCAD-style 2D technical drawing.", AC_TIP, ""),
+        "ac-soundcraft" => ("SoundCraft", "Multitrack audio recording and editing: a free alternative to Avid Pro Tools.", AC_TIP, ""),
         _ => return None,
     })
 }
@@ -119,6 +136,7 @@ pub fn category(key: &str) -> &str {
         "File compressi" => "Archives",
         "Extra" => "Extras",
         "GNOME" => "GNOME",
+        "ArtCraft" => "ArtCraft",
         other => other,
     }
 }
@@ -131,7 +149,7 @@ mod tests {
     #[test]
     fn ogni_elemento_ha_la_traduzione_inglese() {
         for g in GUIDES {
-            for it in g.items {
+            for it in g.items() {
                 let en = item_en(it.id).unwrap_or_else(|| panic!("manca la traduzione di {}", it.id));
                 assert_eq!(en.2.is_empty(), it.tip.is_empty(), "tip {}", it.id);
                 assert_eq!(en.3.is_empty(), it.confirm.is_empty(), "confirm {}", it.id);
@@ -148,7 +166,7 @@ mod tests {
             c,
             "Sistema" | "Essenziali" | "Messaggistica" | "Browser" | "P2P" | "Ufficio e grafica" | "Svago e multimedia"
                 | "Coding" | "Giochi" | "Utility" | "Suggerimenti" | "Repository e aggiornamenti" | "Codec multimediali"
-                | "File compressi" | "Extra" | "GNOME"
+                | "File compressi" | "Extra" | "GNOME" | "ArtCraft"
         )
     }
 }

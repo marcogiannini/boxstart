@@ -197,13 +197,13 @@ impl App {
         let st = self.status.clone();
         let iq = self.icon_queue.clone();
         let c = ctx.clone();
-        let items = self.g().items;
+        let g = self.g();
         *st.lock().unwrap() = None;
         std::thread::spawn(move || {
-            let r = runner::detect_all(items);
+            let r = runner::detect_all(g.ordered());
             *st.lock().unwrap() = Some(r);
             c.request_repaint();
-            let ids: Vec<&'static str> = items.iter().map(|i| i.id).collect();
+            let ids: Vec<&'static str> = g.items().map(|i| i.id).collect();
             *iq.lock().unwrap() = Some(icons::load_all(&ids));
             c.request_repaint();
         });
@@ -230,12 +230,12 @@ impl App {
         let st = self.status.clone();
         let iq = self.icon_queue.clone();
         let c = ctx.clone();
-        let items = self.g().items;
+        let g = self.g();
         runner::run_steps(self.job.clone(), ctx.clone(), steps, move || {
             *st.lock().unwrap() = None;
-            let r = runner::detect_all(items);
+            let r = runner::detect_all(g.ordered());
             *st.lock().unwrap() = Some(r);
-            let ids: Vec<&'static str> = items.iter().map(|i| i.id).collect();
+            let ids: Vec<&'static str> = g.items().map(|i| i.id).collect();
             *iq.lock().unwrap() = Some(icons::load_all(&ids));
             c.request_repaint();
         });
@@ -244,8 +244,8 @@ impl App {
     fn visible_items(&self) -> Vec<&'static Item> {
         let q = self.search.to_lowercase();
         self.g()
-            .items
-            .iter()
+            .ordered()
+            .into_iter()
             .filter(|i| self.category.is_none_or(|c| i.category == c))
             .filter(|i| {
                 q.is_empty()
@@ -261,8 +261,7 @@ impl App {
         let status = self.status.lock().unwrap();
         let items: Vec<_> = self
             .g()
-            .items
-            .iter()
+            .items()
             .filter(|i| cat.is_none_or(|c| i.category == c))
             .filter(|i| !matches!(i.check, Check::None))
             .collect();
@@ -487,11 +486,11 @@ impl App {
                 let mut idx = self.guide;
                 ui.add_enabled_ui(!busy, |ui| {
                     egui::ComboBox::from_id_salt("guide")
-                        .width(150.0)
-                        .selected_text(format!("{} {}", self.g().distro, self.g().version))
+                        .width(170.0)
+                        .selected_text(format!("{} {}", self.g().distro, self.g().range))
                         .show_ui(ui, |ui| {
                             for (i, g) in GUIDES.iter().enumerate() {
-                                let mut t = format!("{} {}", g.distro, g.version);
+                                let mut t = format!("{} {}", g.distro, g.range);
                                 if self.os.family == Some(g.family) {
                                     t.push_str(tr!("  · il tuo sistema", "  · your system"));
                                 }
@@ -548,13 +547,21 @@ impl App {
                     format!("{p} is a Fedora derivative: some items may not be needed.")
                 },
             ),
-            Some(_) if self.os.version_id != g.version => (
+            Some(_) if !g.supported.contains(&self.os.version_id.as_str()) => (
                 pal.warning,
                 pal.warning_bg,
                 if it {
-                    format!("La guida è scritta per {} {}: verifica che i passaggi valgano anche per {p}.", g.distro, g.version)
+                    format!(
+                        "{p} non è tra le versioni supportate ({} {}): alcune voci potrebbero non funzionare. Valuta l'aggiornamento a una versione ancora supportata.",
+                        g.distro,
+                        g.supported.join(", ")
+                    )
                 } else {
-                    format!("The guide was written for {} {}: check that the steps also apply to {p}.", g.distro, g.version)
+                    format!(
+                        "{p} is not among the supported versions ({} {}): some items may not work. Consider upgrading to a supported release.",
+                        g.distro,
+                        g.supported.join(", ")
+                    )
                 },
             ),
             Some(_) => return None,
@@ -663,7 +670,7 @@ impl App {
         let pal = self.pal;
         let st = self.status_of(it.id);
         let can = self.can_install() && !busy;
-        let toggle = matches!(it.kind, Kind::System | Kind::Repo | Kind::Flatpak);
+        let toggle = matches!(it.kind, Kind::System | Kind::Repo);
         egui::Frame::new()
             .fill(pal.card)
             .stroke(Stroke::new(1.0_f32, pal.border))
@@ -817,7 +824,7 @@ impl App {
                     tr!("⬇ Installa selezionati", "⬇ Install selected").to_string()
                 };
                 if ui.add_enabled(can && !busy && n > 0, self.primary_button(label)).clicked() {
-                    let items: Vec<_> = self.g().items.iter().filter(|i| self.selected.contains(i.id)).collect();
+                    let items: Vec<_> = self.g().ordered().into_iter().filter(|i| self.selected.contains(i.id)).collect();
                     actions.push(Action::Install(items));
                 }
                 if n > 0 && ui.add_enabled(!busy, egui::Button::new("✖")).on_hover_text(tr!("Deseleziona tutto", "Clear selection")).clicked() {
@@ -992,7 +999,7 @@ impl App {
                                     return;
                                 }
                                 let recs: Vec<&'static Item> =
-                                    self.g().recommended.iter().filter_map(|id| self.g().items.iter().find(|i| i.id == *id)).collect();
+                                    self.g().recommended.iter().filter_map(|id| self.g().find(id)).collect();
                                 for (n, it) in recs.iter().enumerate() {
                                     if n > 0 {
                                         ui.separator();
@@ -1020,7 +1027,7 @@ impl App {
                                         });
                                     });
                                     if self.status_of(it.id) == Some(Status::Installed) {
-                                        let t = if matches!(it.kind, Kind::System | Kind::Repo | Kind::Flatpak) {
+                                        let t = if matches!(it.kind, Kind::System | Kind::Repo) {
                                             tr!("✔ Già attivo", "✔ Already enabled")
                                         } else {
                                             tr!("✔ Già installato", "✔ Already installed")
@@ -1041,7 +1048,7 @@ impl App {
                             let label = if i18n::is_it() { format!("⬇ Installa il consigliato ({n})") } else { format!("⬇ Install recommended ({n})") };
                             if ui.add_enabled(!busy && n > 0, self.primary_button(label).min_size(Vec2::new(0.0, 36.0))).clicked() {
                                 let sel = self.welcome_sel.clone().unwrap_or_default();
-                                let items: Vec<_> = self.g().items.iter().filter(|i| sel.contains(i.id)).collect();
+                                let items: Vec<_> = self.g().ordered().into_iter().filter(|i| sel.contains(i.id)).collect();
                                 actions.push(Action::Install(items));
                                 self.welcome = false;
                             }
@@ -1180,6 +1187,12 @@ impl App {
                     ui.label(RichText::new(tr!("Guide supportate (in italiano):", "Supported guides (in Italian):")).size(12.0).color(pal.muted));
                     for g in GUIDES {
                         ui.hyperlink_to(g.title, g.url);
+                        let t = if i18n::is_it() {
+                            format!("Scritta per {} {} · BoxStart supporta {} {}", g.distro, g.version, g.distro, g.range)
+                        } else {
+                            format!("Written for {} {} · BoxStart supports {} {}", g.distro, g.version, g.distro, g.range)
+                        };
+                        ui.label(RichText::new(t).size(11.5).color(pal.muted));
                     }
                     ui.add_space(8.0);
                     ui.hyperlink_to("🌐 www.marcosbox.com", SITE_URL);
@@ -1278,7 +1291,7 @@ impl eframe::App for App {
                 .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
                 .open(&mut open)
                 .show(ctx, |ui| {
-                    let toggle = matches!(it.kind, Kind::System | Kind::Repo | Kind::Flatpak);
+                    let toggle = matches!(it.kind, Kind::System | Kind::Repo);
                     let msg = if remove {
                         if i18n::is_it() {
                             let verb = if toggle { "disattivare" } else { "rimuovere" };
