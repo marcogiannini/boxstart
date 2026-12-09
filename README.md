@@ -29,6 +29,12 @@ installarli, reinstallarli o rimuoverli con un clic, senza aprire il terminale. 
 è già installata e il comando che verrà eseguito, e ti rimanda all'articolo originale su
 [www.marcosbox.com](https://www.marcosbox.com).
 
+### Un solo catalogo per Ubuntu e Fedora
+Le voci sono le stesse su entrambe le distribuzioni, divise nelle stesse categorie; cambia solo il modo di
+installarle. Per esempio «Repository aggiuntivi» attiva universe/multiverse su Ubuntu e RPM Fusion su Fedora,
+«Codec multimediali» installa ubuntu-restricted-extras su Ubuntu e FFmpeg completo su Fedora, VLC arriva come
+snap su Ubuntu e da `dnf` su Fedora. Con «Mostra i comandi» vedi sempre il comando esatto per il tuo sistema.
+
 ### Guide supportate
 | Distribuzione | Guida |
 |---|---|
@@ -62,16 +68,16 @@ Scarica il pacchetto dalla pagina [Releases](https://github.com/marcogiannini/bo
 
 **Ubuntu e derivate**
 ```bash
-sudo apt install ./boxstart_1.2.0-1_amd64.deb
+sudo apt install ./boxstart_1.3.0-1_amd64.deb
 ```
 **Fedora e derivate**
 ```bash
-sudo dnf install ./boxstart-1.2.0-1.x86_64.rpm
+sudo dnf install ./boxstart-1.3.0-1.x86_64.rpm
 ```
 **Binario (qualsiasi distro)**
 ```bash
-tar xzf boxstart-1.2.0-x86_64-linux.tar.gz
-./boxstart-1.2.0-x86_64-linux/boxstart
+tar xzf boxstart-1.3.0-x86_64-linux.tar.gz
+./boxstart-1.3.0-x86_64-linux/boxstart
 ```
 
 ### Compilare da sorgente
@@ -85,7 +91,8 @@ cargo install cargo-deb cargo-generate-rpm
 cargo deb                      # pacchetto .deb in target/debian/
 cargo generate-rpm             # pacchetto .rpm in target/generate-rpm/
 ```
-Il catalogo dei programmi è in `src/catalog.rs` (una lista di `Item` per ogni guida); i testi
+Il catalogo dei programmi è in `src/catalog.rs`: un unico elenco di `Entry`, ognuna con i comandi per Ubuntu
+(`ubuntu`) e per Fedora (`fedora`); i testi
 inglesi sono in `src/i18n.rs`. Per provare l'interfaccia simulando un'altra distro o lingua:
 `BOXSTART_OS_RELEASE=/percorso/os-release BOXSTART_LANG=en cargo run`.
 

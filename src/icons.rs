@@ -29,9 +29,9 @@ fn names(id: &str) -> (&'static [&'static str], Option<&'static str>) {
         "obs" => (&["com.obsproject.Studio", "obs"], None),
         "vscode" => (&["vscode", "code", "com.visualstudio.code", "visual-studio-code"], Some("code")),
         "steam" => (&["steam", "com.valvesoftware.Steam"], None),
-        "synaptic" => (&["synaptic"], None),
+        "pkgmanager" => (&["synaptic", "dnfdragora", "org.mageia.dnfdragora"], None),
         "java" => (&["java", "openjdk-25", "java-25-openjdk"], None),
-        "f-flathub" => (&["flathub", "org.flathub.Flathub", "flatpak"], None),
+        "flatpak" => (&["flathub", "org.flathub.Flathub", "flatpak"], None),
         _ => (&[], None),
     }
 }

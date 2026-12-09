@@ -708,7 +708,7 @@ impl App {
                             ui.label(RichText::new(format!("ℹ {}", i18n::tip(it))).size(12.5).color(pal.accent_text));
                         }
                         if self.show_commands && !it.install.is_empty() {
-                            let cmd = it.install.trim_start_matches("export DEBIAN_FRONTEND=noninteractive; ");
+                            let cmd = display_cmd(it.install);
                             egui::Frame::new()
                                 .fill(pal.log_bg)
                                 .corner_radius(CornerRadius::same(6))
@@ -768,9 +768,9 @@ impl App {
                         }
                         if it.kind == Kind::Web {
                             let t = if i18n::is_it() {
-                                format!("📦 Installa il .{} scaricato", self.g().local_pkg_ext)
+                                format!("📦 Installa il pacchetto scaricato (.{})", self.g().local_pkg_ext)
                             } else {
-                                format!("📦 Install downloaded .{}", self.g().local_pkg_ext)
+                                format!("📦 Install the downloaded package (.{})", self.g().local_pkg_ext)
                             };
                             if ui.add_enabled(can, egui::Button::new(t)).clicked() {
                                 actions.push(Action::LocalPkg);
@@ -1203,6 +1203,24 @@ impl App {
             });
         self.show_about = open;
     }
+}
+
+/// Versione leggibile di un comando: toglie i preamboli tecnici (variabili d'ambiente,
+/// controllo di RPM Fusion, preparazione di Flathub) per mostrare solo l'essenziale.
+fn display_cmd(cmd: &str) -> &str {
+    let mut c = cmd.trim_start_matches("export DEBIAN_FRONTEND=noninteractive; ");
+    if c.starts_with("rpm -q rpmfusion-free-release") {
+        if let Some(i) = c.find("}; ") {
+            c = &c[i + 3..];
+        }
+    }
+    const FLATHUB: &str = "flatpak remote-modify --enable flathub >/dev/null 2>&1; ";
+    if c.starts_with("command -v flatpak") {
+        if let Some(i) = c.find(FLATHUB) {
+            c = &c[i + FLATHUB.len()..];
+        }
+    }
+    c
 }
 
 fn kind_color(k: Kind, p: &Palette) -> Color32 {
