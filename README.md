@@ -58,6 +58,9 @@ Su versioni non più supportate BoxStart funziona lo stesso, ma mostra un avviso
 - Le 12 app di [ArtCraft](https://github.com/storytold) in formato Flatpak (PhotoCraft, VectorCraft, FilmCraft,
   LightCraft, EffectCraft, DesignCraft, PrintCraft, WordCraft, GridCraft, DeckCraft, CADCraft, SoundCraft),
   scaricate dall'ultima release su GitHub.
+- [SketchCraft](https://github.com/jasonsutter87/sketchcraft), modellazione 3D gratuita in stile SketchUp, e
+  [BoxSentry](https://github.com/marcogiannini/boxsentry), il controllo di sicurezza e privacy di Marco's Box,
+  installati dal pacchetto ufficiale (.deb o .rpm) dell'ultima release su GitHub.
 - I font [Aptos di Microsoft](https://www.microsoft.com/en-us/download/details.aspx?id=106087), il carattere
   predefinito di Office.
 - Interfaccia in italiano se la lingua di sistema è l'italiano, in inglese per tutte le altre.
@@ -68,16 +71,16 @@ Scarica il pacchetto dalla pagina [Releases](https://github.com/marcogiannini/bo
 
 **Ubuntu e derivate**
 ```bash
-sudo apt install ./boxstart_1.3.0-1_amd64.deb
+sudo apt install ./boxstart_1.4.0-1_amd64.deb
 ```
 **Fedora e derivate**
 ```bash
-sudo dnf install ./boxstart-1.3.0-1.x86_64.rpm
+sudo dnf install ./boxstart-1.4.0-1.x86_64.rpm
 ```
 **Binario (qualsiasi distro)**
 ```bash
-tar xzf boxstart-1.3.0-x86_64-linux.tar.gz
-./boxstart-1.3.0-x86_64-linux/boxstart
+tar xzf boxstart-1.4.0-x86_64-linux.tar.gz
+./boxstart-1.4.0-x86_64-linux/boxstart
 ```
 
 ### Compilare da sorgente

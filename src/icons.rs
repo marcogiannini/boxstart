@@ -30,6 +30,8 @@ fn names(id: &str) -> (&'static [&'static str], Option<&'static str>) {
         "vscode" => (&["vscode", "code", "com.visualstudio.code", "visual-studio-code"], Some("code")),
         "steam" => (&["steam", "com.valvesoftware.Steam"], None),
         "pkgmanager" => (&["synaptic", "dnfdragora", "org.mageia.dnfdragora"], None),
+        "sketchcraft" => (&["com.jasonsutter.sketchcraft", "sketchcraft", "SketchCraft", "sketch-craft", "sketchcraft-app"], None),
+        "boxsentry" => (&["boxsentry"], None),
         "java" => (&["java", "openjdk-25", "java-25-openjdk"], None),
         "flatpak" => (&["flathub", "org.flathub.Flathub", "flatpak"], None),
         _ => (&[], None),

@@ -290,6 +290,36 @@ macro_rules! web {
     };
 }
 
+
+/// Scarica e installa il pacchetto .deb/.rpm dall'ultima release GitHub di `owner/repo`.
+/// Il pacchetto giusto viene scelto in base all'architettura del sistema.
+macro_rules! gh_release {
+    (deb, $repo:literal) => {
+        apt!(
+            "A=$(dpkg --print-architecture); REPO=", $repo, "; ",
+            "get() { if command -v curl >/dev/null 2>&1; then curl -fsSL -H 'Accept: application/vnd.github+json' \"$1\"; else wget -qO- \"$1\"; fi; }; ",
+            "URL=$( { get \"https://api.github.com/repos/$REPO/releases/latest\"; get \"https://api.github.com/repos/$REPO/releases?per_page=10\"; } 2>/dev/null ",
+            "| grep -oE '\"browser_download_url\": *\"[^\"]+_'\"$A\"'\\.deb\"' | grep -v dbgsym | head -n1 | sed -E 's/.*\"(https[^\"]+)\"$/\\1/' ); ",
+            "[ -n \"$URL\" ] || { echo \"✖ Nessun pacchetto .deb per $A su github.com/$REPO\"; exit 1; }; ",
+            "T=$(mktemp -d); chmod 755 \"$T\"; trap 'rm -rf \"$T\"' EXIT; echo \"Download: $URL\"; ",
+            "if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar -o \"$T/pkg.deb\" \"$URL\"; else wget -nv -O \"$T/pkg.deb\" \"$URL\"; fi || exit 1; ",
+            "chmod 644 \"$T/pkg.deb\"; apt-get install -y \"$T/pkg.deb\""
+        )
+    };
+    (rpm, $repo:literal) => {
+        concat!(
+            "A=$(uname -m); REPO=", $repo, "; ",
+            "get() { if command -v curl >/dev/null 2>&1; then curl -fsSL -H 'Accept: application/vnd.github+json' \"$1\"; else wget -qO- \"$1\"; fi; }; ",
+            "URL=$( { get \"https://api.github.com/repos/$REPO/releases/latest\"; get \"https://api.github.com/repos/$REPO/releases?per_page=10\"; } 2>/dev/null ",
+            "| grep -oE '\"browser_download_url\": *\"[^\"]+\\.'\"$A\"'\\.rpm\"' | grep -v debug | head -n1 | sed -E 's/.*\"(https[^\"]+)\"$/\\1/' ); ",
+            "[ -n \"$URL\" ] || { echo \"✖ Nessun pacchetto .rpm per $A su github.com/$REPO\"; exit 1; }; ",
+            "T=$(mktemp -d); trap 'rm -rf \"$T\"' EXIT; echo \"Download: $URL\"; ",
+            "if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar -o \"$T/pkg.rpm\" \"$URL\"; else wget -nv -O \"$T/pkg.rpm\" \"$URL\"; fi || exit 1; ",
+            "dnf install -y \"$T/pkg.rpm\""
+        )
+    };
+}
+
 // ───────────────────────── script condivisi
 
 const APTOS_INSTALL: &str = concat!(
@@ -751,6 +781,27 @@ pub const CATALOG: &[Entry] = &[
         ubuntu: snap!("blender", classic),
         fedora: dnf_pkg!("blender"),
     },
+    Entry {
+        id: "sketchcraft",
+        name: "SketchCraft",
+        category: "Ufficio e grafica",
+        description: "Modellazione 3D semplice e gratuita: disegni una pianta, la estrudi e progetti casa, mobili o oggetti da stampare in 3D. Apre i file di SketchUp, crea tavole quotate e distinte di taglio.",
+        url: "https://github.com/jasonsutter87/sketchcraft",
+        confirm: "",
+        tip: "Pacchetto ufficiale dall'ultima versione pubblicata su GitHub; poi si aggiorna da solo.",
+        ubuntu: cmds!(
+            Kind::Deb,
+            Check::Shell("dpkg-query -W -f='${Package} ${db:Status-Status}\\n' 2>/dev/null | grep -iE '^sketch-?craft[^ ]* installed$' >/dev/null"),
+            gh_release!(deb, "jasonsutter87/sketchcraft"),
+            apt!("P=$(dpkg-query -W -f='${Package} ${db:Status-Status}\\n' 2>/dev/null | grep -iE '^sketch-?craft[^ ]* installed$' | cut -d' ' -f1); [ -n \"$P\" ] && apt-get remove -y $P; true")
+        ),
+        fedora: cmds!(
+            Kind::Dnf,
+            Check::Shell("rpm -qa --qf '%{NAME}\\n' 2>/dev/null | grep -qiE '^sketch-?craft'"),
+            gh_release!(rpm, "jasonsutter87/sketchcraft"),
+            "P=$(rpm -qa --qf '%{NAME}\\n' | grep -iE '^sketch-?craft'); [ -n \"$P\" ] && dnf remove -y $P; true"
+        ),
+    },
     // ── Svago e multimedia
     Entry {
         id: "calibre",
@@ -883,6 +934,17 @@ pub const CATALOG: &[Entry] = &[
             "dnf group install -y development-tools || dnf groupinstall -y 'Development Tools'",
             "dnf group remove -y development-tools || dnf groupremove -y 'Development Tools'"
         ),
+    },
+    Entry {
+        id: "boxsentry",
+        name: "BoxSentry",
+        category: "Utility",
+        description: "Controllo di sicurezza e privacy di Marco's Box: verifica aggiornamenti, firewall, cifratura, browser e rete di casa, cerca i leak di dati personali e spiega passo per passo come risolvere ogni problema.",
+        url: "https://github.com/marcogiannini/boxsentry",
+        confirm: "",
+        tip: "Un altro programma di Marco's Box. Tutti i controlli funzionano senza permessi di amministratore.",
+        ubuntu: cmds!(Kind::Deb, Check::Pkg(&["boxsentry"]), gh_release!(deb, "marcogiannini/boxsentry"), apt_rm!("boxsentry")),
+        fedora: cmds!(Kind::Dnf, Check::Pkg(&["boxsentry"]), gh_release!(rpm, "marcogiannini/boxsentry"), dnf_rm!("boxsentry")),
     },
     // ── Suggerimenti
     Entry {
