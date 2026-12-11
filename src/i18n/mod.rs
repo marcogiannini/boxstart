@@ -4,35 +4,89 @@
 use crate::catalog::Item;
 use std::sync::OnceLock;
 
-static ITALIAN: OnceLock<bool> = OnceLock::new();
+mod de;
+mod es;
+mod fr;
 
-/// Restituisce la lingua rilevata dalle variabili d'ambiente standard.
-/// `BOXSTART_LANG` (it/en) permette di forzarla.
-pub fn detect() -> bool {
-    if let Ok(v) = std::env::var("BOXSTART_LANG") {
-        return v.to_lowercase().starts_with("it");
+/// Lingue dell'interfaccia. Se la lingua di sistema non è tra queste si usa l'inglese.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lang {
+    It,
+    En,
+    Fr,
+    De,
+    Es,
+}
+
+/// (nome, descrizione, suggerimento, conferma) di un elemento del catalogo.
+pub type ItemText = (&'static str, &'static str, &'static str, &'static str);
+
+static LANG: OnceLock<Lang> = OnceLock::new();
+
+fn parse(code: &str) -> Option<Lang> {
+    let c = code.trim().to_lowercase();
+    if c.is_empty() || c == "c" || c == "posix" || c.starts_with("c.") {
+        return None;
+    }
+    Some(match c.get(..2)? {
+        "it" => Lang::It,
+        "fr" => Lang::Fr,
+        "de" => Lang::De,
+        "es" => Lang::Es,
+        _ => Lang::En,
+    })
+}
+
+/// Lingua rilevata dalle variabili d'ambiente standard; `BOXSTART_LANG` (it/en/fr/de/es) la forza.
+pub fn detect() -> Lang {
+    if let Some(l) = std::env::var("BOXSTART_LANG").ok().and_then(|v| parse(&v)) {
+        return l;
     }
     for var in ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"] {
         if let Ok(v) = std::env::var(var) {
-            let first = v.split(':').next().unwrap_or("").trim().to_lowercase();
-            if first.is_empty() || first == "c" || first == "posix" || first.starts_with("c.") {
-                continue;
+            if let Some(l) = v.split(':').find_map(parse) {
+                return l;
             }
-            return first.starts_with("it");
         }
     }
-    false
+    Lang::En
 }
 
-pub fn is_it() -> bool {
-    *ITALIAN.get_or_init(detect)
+pub fn lang() -> Lang {
+    *LANG.get_or_init(detect)
+}
+
+/// Testo dell'interfaccia: italiano e inglese sono scritti nel codice,
+/// francese, tedesco e spagnolo si cercano partendo dal testo inglese.
+pub fn tr(it: &'static str, en: &'static str) -> &'static str {
+    match lang() {
+        Lang::It => it,
+        Lang::En => en,
+        Lang::Fr => fr::ui(en).unwrap_or(en),
+        Lang::De => de::ui(en).unwrap_or(en),
+        Lang::Es => es::ui(en).unwrap_or(en),
+    }
 }
 
 /// `tr!("italiano", "english")`
 #[macro_export]
 macro_rules! tr {
-    ($it:expr, $en:expr) => {
-        if $crate::i18n::is_it() { $it } else { $en }
+    ($it:expr, $en:expr $(,)?) => {
+        $crate::i18n::tr($it, $en)
+    };
+}
+
+/// Testo con parametri nelle cinque lingue: `trf!(it, en, fr, de, es)`, ognuno una stringa di `format!`.
+#[macro_export]
+macro_rules! trf {
+    ($it:literal, $en:literal, $fr:literal, $de:literal, $es:literal $(, $a:expr)* $(,)?) => {
+        match $crate::i18n::lang() {
+            $crate::i18n::Lang::It => format!($it $(, $a)*),
+            $crate::i18n::Lang::En => format!($en $(, $a)*),
+            $crate::i18n::Lang::Fr => format!($fr $(, $a)*),
+            $crate::i18n::Lang::De => format!($de $(, $a)*),
+            $crate::i18n::Lang::Es => format!($es $(, $a)*),
+        }
     };
 }
 
@@ -95,25 +149,31 @@ fn item_en(id: &str) -> Option<(&'static str, &'static str, &'static str, &'stat
     })
 }
 
-pub fn name(it: &Item) -> &'static str {
-    if is_it() { it.name } else { item_en(it.id).map(|t| t.0).unwrap_or(it.name) }
-}
-pub fn description(it: &Item) -> &'static str {
-    if is_it() { it.description } else { item_en(it.id).map(|t| t.1).unwrap_or(it.description) }
-}
-pub fn tip(it: &Item) -> &'static str {
-    if is_it() { it.tip } else { item_en(it.id).map(|t| t.2).unwrap_or(it.tip) }
-}
-pub fn confirm(it: &Item) -> &'static str {
-    if is_it() { it.confirm } else { item_en(it.id).map(|t| t.3).filter(|s| !s.is_empty()).unwrap_or(it.confirm) }
+fn item_text(it: &Item) -> Option<ItemText> {
+    match lang() {
+        Lang::It => None,
+        Lang::En => item_en(it.id),
+        Lang::Fr => fr::item(it.id).or_else(|| item_en(it.id)),
+        Lang::De => de::item(it.id).or_else(|| item_en(it.id)),
+        Lang::Es => es::item(it.id).or_else(|| item_en(it.id)),
+    }
 }
 
-/// Nome della categoria (le chiavi interne sono in italiano).
-pub fn category(key: &str) -> &str {
-    if is_it() {
-        return key;
-    }
-    match key {
+pub fn name(it: &Item) -> &'static str {
+    item_text(it).map(|t| t.0).unwrap_or(it.name)
+}
+pub fn description(it: &Item) -> &'static str {
+    item_text(it).map(|t| t.1).unwrap_or(it.description)
+}
+pub fn tip(it: &Item) -> &'static str {
+    item_text(it).map(|t| t.2).unwrap_or(it.tip)
+}
+pub fn confirm(it: &Item) -> &'static str {
+    item_text(it).map(|t| t.3).filter(|s| !s.is_empty()).unwrap_or(it.confirm)
+}
+
+fn category_en(key: &str) -> Option<&'static str> {
+    Some(match key {
         "Sistema" => "System",
         "Repository" => "Repositories",
         "Codec e formati" => "Codecs and formats",
@@ -128,35 +188,109 @@ pub fn category(key: &str) -> &str {
         "Utility" => "Utilities",
         "Suggerimenti" => "Tips",
         "ArtCraft" => "ArtCraft",
-        other => other,
-    }
+        _ => return None,
+    })
+}
+
+/// Nome della categoria (le chiavi interne sono in italiano).
+pub fn category(key: &str) -> &str {
+    let t = match lang() {
+        Lang::It => return key,
+        Lang::En => category_en(key),
+        Lang::Fr => fr::category(key),
+        Lang::De => de::category(key),
+        Lang::Es => es::category(key),
+    };
+    t.unwrap_or(key)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::GUIDES;
+    use crate::catalog::{CATEGORIES, GUIDES};
+
+    type Ui = fn(&str) -> Option<&'static str>;
+    type Items = fn(&str) -> Option<ItemText>;
+    type Cats = fn(&str) -> Option<&'static str>;
+    const LANGS: [(&str, Ui, Items, Cats); 3] = [("fr", fr::ui, fr::item, fr::category), ("de", de::ui, de::item, de::category), ("es", es::ui, es::item, es::category)];
 
     #[test]
-    fn ogni_elemento_ha_la_traduzione_inglese() {
-        for g in GUIDES {
-            for it in g.items() {
-                let en = item_en(it.id).unwrap_or_else(|| panic!("manca la traduzione di {}", it.id));
-                assert_eq!(en.2.is_empty(), it.tip.is_empty(), "tip {}", it.id);
-                assert_eq!(en.3.is_empty(), it.confirm.is_empty(), "confirm {}", it.id);
-            }
-            for (c, _) in g.categories {
-                assert!(category_en_known(c), "categoria {c}");
-            }
-        }
+    fn riconosce_la_lingua() {
+        assert_eq!(parse("it_IT.UTF-8"), Some(Lang::It));
+        assert_eq!(parse("fr_CA.UTF-8"), Some(Lang::Fr));
+        assert_eq!(parse("de_AT"), Some(Lang::De));
+        assert_eq!(parse("es_MX.UTF-8"), Some(Lang::Es));
+        assert_eq!(parse("pt_BR.UTF-8"), Some(Lang::En));
+        assert_eq!(parse("ja_JP.UTF-8"), Some(Lang::En));
+        assert_eq!(parse("C.UTF-8"), None);
     }
 
-    fn category_en_known(c: &str) -> bool {
-        // senza forzare la lingua: verifica che la mappa conosca la chiave
-        matches!(
-            c,
-            "Sistema" | "Repository" | "Codec e formati" | "Essenziali" | "Messaggistica" | "Browser" | "P2P"
-                | "Ufficio e grafica" | "Svago e multimedia" | "Coding" | "Giochi" | "Utility" | "Suggerimenti" | "ArtCraft"
-        )
+    /// Ogni elemento, categoria e testo dell'interfaccia è tradotto in tutte le lingue.
+    #[test]
+    fn traduzioni_complete() {
+        for g in GUIDES {
+            for it in g.items() {
+                let en = item_en(it.id).unwrap_or_else(|| panic!("manca l'inglese di {}", it.id));
+                assert_eq!(en.2.is_empty(), it.tip.is_empty(), "tip {}", it.id);
+                assert_eq!(en.3.is_empty(), it.confirm.is_empty(), "confirm {}", it.id);
+                for (l, _, item, _) in LANGS {
+                    let t = item(it.id).unwrap_or_else(|| panic!("manca {l} di {}", it.id));
+                    assert_eq!(t.2.is_empty(), it.tip.is_empty(), "tip {l} {}", it.id);
+                    assert_eq!(t.3.is_empty(), it.confirm.is_empty(), "confirm {l} {}", it.id);
+                }
+            }
+        }
+        for (c, _) in CATEGORIES {
+            assert!(category_en(c).is_some(), "categoria en {c}");
+            for (l, _, _, cat) in LANGS {
+                assert!(cat(c).is_some(), "categoria {l} {c}");
+            }
+        }
+        // tutti i tr!("it", "en") presenti nei sorgenti
+        let srcs = [include_str!("../main.rs"), include_str!("../runner.rs"), include_str!("../catalog.rs"), include_str!("../update.rs")];
+        let mut n = 0;
+        for src in srcs {
+            let mut rest = src;
+            while let Some(i) = rest.find("tr!(") {
+                rest = &rest[i + 4..];
+                let lits = literals(rest, 2);
+                if lits.len() == 2 {
+                    n += 1;
+                    for (l, ui, _, _) in LANGS {
+                        assert!(ui(&lits[1]).is_some(), "manca la traduzione {l} di {:?}", lits[1]);
+                    }
+                }
+            }
+        }
+        assert!(n > 80, "trovati solo {n} testi");
+    }
+
+    /// Estrae le prime `n` stringhe letterali (con gli escape \" e \n) dall'inizio di `s`.
+    fn literals(s: &str, n: usize) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut chars = s.chars().peekable();
+        while out.len() < n {
+            // salta spazi e virgole
+            while matches!(chars.peek(), Some(c) if c.is_whitespace() || *c == ',') {
+                chars.next();
+            }
+            if chars.next() != Some('"') {
+                break;
+            }
+            let mut lit = String::new();
+            while let Some(c) = chars.next() {
+                match c {
+                    '\\' => match chars.next() {
+                        Some('n') => lit.push('\n'),
+                        Some(o) => lit.push(o),
+                        None => break,
+                    },
+                    '"' => break,
+                    o => lit.push(o),
+                }
+            }
+            out.push(lit);
+        }
+        out
     }
 }

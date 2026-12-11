@@ -119,7 +119,14 @@ pub fn run_steps(state: Shared, ctx: egui::Context, steps: Vec<(String, String)>
         s.step = 0;
         s.current = steps.first().map(|x| x.0.clone()).unwrap_or_default();
         s.log.push(String::new());
-        s.log.push(if crate::i18n::is_it() { format!("━━━ Avvio di {} operazioni ━━━", steps.len()) } else { format!("━━━ Starting {} operations ━━━", steps.len()) });
+        s.log.push(trf!(
+            "━━━ Avvio di {} operazioni ━━━",
+            "━━━ Starting {} operations ━━━",
+            "━━━ Lancement de {} opérations ━━━",
+            "━━━ {} Vorgänge werden gestartet ━━━",
+            "━━━ Iniciando {} operaciones ━━━",
+            steps.len()
+        ));
     }
 
     let mut script = String::from("exec 2>&1\nexport LC_ALL=C.UTF-8\nFAIL=0\n");
@@ -245,7 +252,13 @@ pub fn pick_package(ext: &str) -> Option<String> {
     let out = Command::new("zenity")
         .args([
             "--file-selection",
-            &if crate::i18n::is_it() { format!("--title=Scegli un pacchetto .{ext} da installare") } else { format!("--title=Choose a .{ext} package to install") },
+            &trf!(
+                "--title=Scegli un pacchetto .{ext} da installare",
+                "--title=Choose a .{ext} package to install",
+                "--title=Choisissez un paquet .{ext} à installer",
+                "--title=Wählen Sie ein .{ext}-Paket zur Installation",
+                "--title=Elige un paquete .{ext} para instalar"
+            ),
             &format!("--file-filter={} .{ext} | *.{ext}", tr!("Pacchetti", "Packages")),
             &format!("--filename={home}/{}/", downloads_dir()),
         ])

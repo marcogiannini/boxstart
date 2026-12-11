@@ -18,6 +18,14 @@
 </p>
 
 <p align="center">
+  <a href="#-italiano">🇮🇹 Italiano</a> ·
+  <a href="#-english">🇬🇧 English</a> ·
+  <a href="#-français">🇫🇷 Français</a> ·
+  <a href="#-deutsch">🇩🇪 Deutsch</a> ·
+  <a href="#-español">🇪🇸 Español</a>
+</p>
+
+<p align="center">
   <img src="docs/screenshot-benvenuto.png" alt="Schermata di benvenuto" width="49%">
   <img src="docs/screenshot-ubuntu.png" alt="BoxStart su Ubuntu, tema scuro" width="49%">
 </p>
@@ -92,7 +100,8 @@ scegliendo il pacchetto giusto per la distribuzione e l'architettura.
 - Barra di stato con passo e percentuale, registro a scomparsa con «Copia», notifica di sistema a fine lavoro.
 - «Mostra i comandi» per vedere esattamente cosa viene eseguito.
 - Installazione di pacchetti `.deb` / `.rpm` scaricati a mano (Vivaldi, Edge, Opera GX…).
-- Interfaccia in italiano se la lingua di sistema è l'italiano, in inglese per tutte le altre.
+- Interfaccia in italiano, inglese, francese, tedesco e spagnolo, scelta in base alla lingua di sistema
+  (inglese per tutte le altre lingue).
 - Aggiornamento automatico: avvisa quando esce una nuova versione e la installa con un clic.
 - Se consulti la guida di un'altra distribuzione, l'installazione viene disattivata per sicurezza.
 
@@ -145,7 +154,7 @@ cargo generate-rpm             # pacchetto .rpm in target/generate-rpm/
 | File | Contenuto |
 |---|---|
 | `src/catalog.rs` | il catalogo unificato: un elenco di `Entry`, ognuna con i comandi per Ubuntu (`ubuntu`) e Fedora (`fedora`) |
-| `src/i18n.rs` | rilevamento della lingua e testi inglesi |
+| `src/i18n/` | rilevamento della lingua e traduzioni (inglese in `mod.rs`, `fr.rs`, `de.rs`, `es.rs`) |
 | `src/runner.rs` | rilevamento della distro, verifica di cosa è installato, esecuzione dei comandi con pkexec |
 | `src/theme.rs` | palette chiara/scura, font di sistema, tema di GNOME, impostazioni |
 | `src/icons.rs` | ricerca delle icone dei programmi nel sistema |
@@ -153,7 +162,10 @@ cargo generate-rpm             # pacchetto .rpm in target/generate-rpm/
 | `src/main.rs` | interfaccia grafica |
 
 Per provare l'interfaccia simulando un'altra distro o lingua:
-`BOXSTART_OS_RELEASE=/percorso/os-release BOXSTART_LANG=en cargo run`.
+`BOXSTART_OS_RELEASE=/percorso/os-release BOXSTART_LANG=de cargo run` (lingue: `it`, `en`, `fr`, `de`, `es`).
+
+Per aggiungere una lingua: crea `src/i18n/<codice>.rs` sul modello di `fr.rs`, aggiungila a `Lang` e ai
+test in `src/i18n/mod.rs`; `cargo test` segnala ogni testo non tradotto.
 
 ### Pubblicare una nuova versione
 Aggiorna `version` in `Cargo.toml`, scrivi le note in `.github/release-notes/vX.Y.Z.md`, poi crea il tag
@@ -164,15 +176,144 @@ GitHub Actions compila su Ubuntu 22.04 e pubblica la release con `.deb`, `.rpm`,
 
 ## 🇬🇧 English
 
-BoxStart is a free program, written in Rust, that brings the Marco's Box post-installation guides
-into a graphical interface. It detects the distribution you are running (Ubuntu 22.04–26.10 or
-Fedora 44–45, and their derivatives) and offers the same catalog on both, each item installed with the
-distribution's own commands: apt and snap on Ubuntu, dnf, RPM Fusion and Flathub on Fedora. It also
-installs the twelve ArtCraft apps as Flatpaks, SketchCraft, BoxSentry and Microsoft's Aptos fonts.
+BoxStart is a free program, written in Rust, that brings the Marco's Box post-installation guides into a
+graphical interface. It detects the distribution you are running, Ubuntu or Fedora and their derivatives,
+and suggests the right steps: repositories, codecs, programs and tips. You can install, reinstall or remove
+them with one click, without opening a terminal. Each item shows whether it is already installed and the
+exact command that will run, and links back to the original article on [www.marcosbox.com](https://www.marcosbox.com)
+(in Italian).
 
-The interface is in Italian when the system language is Italian, and in English otherwise; it follows
-the GNOME light/dark theme. Install with `sudo apt install ./boxstart_*.deb` (Ubuntu) or
-`sudo dnf install ./boxstart-*.rpm` (Fedora), or build from source with `cargo build --release`.
+**Supported distributions:** Ubuntu 22.04 LTS, 24.04 LTS, 26.04 LTS and 26.10 (and derivatives such as Linux
+Mint, Zorin OS and Pop!_OS); Fedora 44 and 45 (and derivatives). Older releases still work, with a warning.
 
-## Licenza / License
+**Features**
+- One catalog for both distributions, each item installed with the distribution's own tools: apt and snap on
+  Ubuntu, dnf, RPM Fusion and Flathub on Fedora.
+- Repositories, multimedia codecs, archive support, Caladea/Carlito and Microsoft Aptos fonts, Java,
+  AppImage support and over 20 programs (Chrome, Brave, VLC, GIMP, Inkscape, Blender, Kdenlive, OBS Studio,
+  Visual Studio Code, Steam…), plus SketchCraft, BoxSentry and the 12 ArtCraft apps as Flatpaks.
+- Welcome screen with the recommended steps, installed in one click.
+- GNOME/libadwaita look with a light/dark theme that follows GNOME, real program icons, per-category progress.
+- Batch installation with a single password prompt (pkexec), progress bar, collapsible log and desktop
+  notifications; «Show commands» displays exactly what will run.
+- Self-updating: it checks for a new release at startup and installs it with one click.
+- Interface in English, Italian, French, German and Spanish, chosen from the system language
+  (English for every other language).
+
+**Install** (always the latest version)
+```bash
+# Ubuntu and derivatives
+wget https://github.com/marcogiannini/boxstart/releases/latest/download/boxstart_amd64.deb
+sudo apt install ./boxstart_amd64.deb
+
+# Fedora and derivatives
+sudo dnf install https://github.com/marcogiannini/boxstart/releases/latest/download/boxstart.x86_64.rpm
+
+# Portable binary (any x86_64 distribution)
+wget https://github.com/marcogiannini/boxstart/releases/latest/download/boxstart-x86_64-linux.tar.gz
+tar xzf boxstart-x86_64-linux.tar.gz && ./boxstart/boxstart
+```
+To build from source: `cargo build --release` (Rust 1.85 or later), see «Compilare da sorgente» above.
+
+---
+
+## 🇫🇷 Français
+
+BoxStart est un logiciel libre, écrit en Rust, qui transforme les guides de post-installation de Marco's Box
+en une interface graphique. Il détecte tout seul la distribution utilisée, Ubuntu ou Fedora et leurs
+dérivées, et propose les bonnes étapes : dépôts, codecs, programmes et conseils. Vous pouvez les installer,
+les réinstaller ou les supprimer en un clic, sans ouvrir de terminal. Chaque élément indique s'il est déjà
+installé et la commande exacte qui sera exécutée.
+
+**Distributions prises en charge :** Ubuntu 22.04 LTS, 24.04 LTS, 26.04 LTS et 26.10 (et dérivées comme
+Linux Mint, Zorin OS, Pop!_OS) ; Fedora 44 et 45 (et dérivées).
+
+**Fonctionnalités**
+- Un seul catalogue pour les deux distributions, chaque élément installé avec les outils de la distribution :
+  apt et snap sur Ubuntu, dnf, RPM Fusion et Flathub sur Fedora.
+- Dépôts, codecs multimédia, archives, polices Caladea/Carlito et Aptos de Microsoft, Java, AppImage et plus
+  de 20 programmes, plus SketchCraft, BoxSentry et les 12 applications ArtCraft en Flatpak.
+- Écran d'accueil avec les étapes conseillées, thème clair/sombre qui suit GNOME, installation groupée avec
+  un seul mot de passe, journal et notifications.
+- Mise à jour automatique de BoxStart en un clic.
+- Interface en français, anglais, italien, allemand et espagnol selon la langue du système (anglais par défaut).
+
+**Installation**
+```bash
+# Ubuntu et dérivées
+wget https://github.com/marcogiannini/boxstart/releases/latest/download/boxstart_amd64.deb
+sudo apt install ./boxstart_amd64.deb
+
+# Fedora et dérivées
+sudo dnf install https://github.com/marcogiannini/boxstart/releases/latest/download/boxstart.x86_64.rpm
+```
+
+---
+
+## 🇩🇪 Deutsch
+
+BoxStart ist ein freies, in Rust geschriebenes Programm, das die Anleitungen von Marco's Box für die
+Einrichtung nach der Installation in eine grafische Oberfläche bringt. Es erkennt die verwendete Distribution,
+Ubuntu oder Fedora und deren Ableger, und schlägt die passenden Schritte vor: Paketquellen, Codecs, Programme
+und Tipps. Alles lässt sich mit einem Klick installieren, neu installieren oder entfernen, ohne Terminal.
+Jeder Eintrag zeigt, ob er bereits installiert ist, und den genauen Befehl, der ausgeführt wird.
+
+**Unterstützte Distributionen:** Ubuntu 22.04 LTS, 24.04 LTS, 26.04 LTS und 26.10 (und Ableger wie Linux Mint,
+Zorin OS, Pop!_OS); Fedora 44 und 45 (und Ableger).
+
+**Funktionen**
+- Ein gemeinsamer Katalog für beide Distributionen, jeder Eintrag mit den eigenen Werkzeugen der Distribution
+  installiert: apt und Snap unter Ubuntu, dnf, RPM Fusion und Flathub unter Fedora.
+- Paketquellen, Multimedia-Codecs, Archive, Schriften Caladea/Carlito und Microsoft Aptos, Java, AppImage und
+  über 20 Programme, dazu SketchCraft, BoxSentry und die 12 ArtCraft-Apps als Flatpak.
+- Willkommensbildschirm mit den empfohlenen Schritten, helles/dunkles Design passend zu GNOME, gemeinsame
+  Installation mit nur einer Passwortabfrage, Protokoll und Benachrichtigungen.
+- Automatische Aktualisierung von BoxStart mit einem Klick.
+- Oberfläche auf Deutsch, Englisch, Italienisch, Französisch und Spanisch je nach Systemsprache
+  (sonst Englisch).
+
+**Installation**
+```bash
+# Ubuntu und Ableger
+wget https://github.com/marcogiannini/boxstart/releases/latest/download/boxstart_amd64.deb
+sudo apt install ./boxstart_amd64.deb
+
+# Fedora und Ableger
+sudo dnf install https://github.com/marcogiannini/boxstart/releases/latest/download/boxstart.x86_64.rpm
+```
+
+---
+
+## 🇪🇸 Español
+
+BoxStart es un programa libre, escrito en Rust, que lleva a una interfaz gráfica las guías de postinstalación
+de Marco's Box. Detecta por sí solo la distribución que usas, Ubuntu o Fedora y sus derivadas, y propone los
+pasos adecuados: repositorios, códecs, programas y consejos. Puedes instalarlos, reinstalarlos o eliminarlos
+con un clic, sin abrir la terminal. Cada elemento indica si ya está instalado y el comando exacto que se
+ejecutará.
+
+**Distribuciones compatibles:** Ubuntu 22.04 LTS, 24.04 LTS, 26.04 LTS y 26.10 (y derivadas como Linux Mint,
+Zorin OS, Pop!_OS); Fedora 44 y 45 (y derivadas).
+
+**Funciones**
+- Un único catálogo para ambas distribuciones, cada elemento instalado con las herramientas propias de la
+  distribución: apt y snap en Ubuntu, dnf, RPM Fusion y Flathub en Fedora.
+- Repositorios, códecs multimedia, archivos comprimidos, fuentes Caladea/Carlito y Aptos de Microsoft, Java,
+  AppImage y más de 20 programas, además de SketchCraft, BoxSentry y las 12 apps de ArtCraft en Flatpak.
+- Pantalla de bienvenida con los pasos recomendados, tema claro/oscuro que sigue a GNOME, instalación en grupo
+  con una sola contraseña, registro y notificaciones.
+- Actualización automática de BoxStart con un clic.
+- Interfaz en español, inglés, italiano, francés y alemán según el idioma del sistema (inglés por defecto).
+
+**Instalación**
+```bash
+# Ubuntu y derivadas
+wget https://github.com/marcogiannini/boxstart/releases/latest/download/boxstart_amd64.deb
+sudo apt install ./boxstart_amd64.deb
+
+# Fedora y derivadas
+sudo dnf install https://github.com/marcogiannini/boxstart/releases/latest/download/boxstart.x86_64.rpm
+```
+
+## Licenza · License · Licence · Lizenz · Licencia
 [MIT](LICENSE) © 2026 Marco Giannini — [Marco's Box](https://www.marcosbox.com)

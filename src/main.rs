@@ -172,11 +172,14 @@ impl App {
         {
             let g = app.g();
             let mut j = app.job.lock().unwrap();
-            j.log.push(if i18n::is_it() {
-                format!("Benvenuto in BoxStart {VERSION}! Sistema rilevato: {}.", app.os.pretty)
-            } else {
-                format!("Welcome to BoxStart {VERSION}! Detected system: {}.", app.os.pretty)
-            });
+            j.log.push(trf!(
+                "Benvenuto in BoxStart {VERSION}! Sistema rilevato: {}.",
+                "Welcome to BoxStart {VERSION}! Detected system: {}.",
+                "Bienvenue dans BoxStart {VERSION} ! Système détecté : {}.",
+                "Willkommen bei BoxStart {VERSION}! Erkanntes System: {}.",
+                "¡Bienvenido a BoxStart {VERSION}! Sistema detectado: {}.",
+                app.os.pretty
+            ));
             match app.os.family {
                 Some(_) => j.log.push(format!("{} «{}» — {}", tr!("Guida proposta:", "Suggested guide:"), g.title, g.url)),
                 None => j.log.push(
@@ -217,7 +220,7 @@ impl App {
         self.updating = true;
         self.log_open = true;
         self.welcome = false;
-        let title = if i18n::is_it() { format!("Aggiornamento di BoxStart alla {v}") } else { format!("Updating BoxStart to {v}") };
+        let title = trf!("Aggiornamento di BoxStart alla {v}", "Updating BoxStart to {v}", "Mise à jour de BoxStart vers la {v}", "BoxStart wird auf {v} aktualisiert", "Actualizando BoxStart a la {v}");
         runner::run_steps(self.job.clone(), ctx.clone(), vec![(title, script)], || {});
     }
 
@@ -231,11 +234,13 @@ impl App {
         if self.update_manual && !checking {
             self.update_manual = false;
             if found.is_none() {
-                self.job.lock().unwrap().log.push(if i18n::is_it() {
-                    format!("✔ Stai già usando l'ultima versione di BoxStart ({VERSION}).")
-                } else {
-                    format!("✔ You are already using the latest BoxStart ({VERSION}).")
-                });
+                self.job.lock().unwrap().log.push(trf!(
+                    "✔ Stai già usando l'ultima versione di BoxStart ({VERSION}).",
+                    "✔ You are already using the latest BoxStart ({VERSION}).",
+                    "✔ Vous utilisez déjà la dernière version de BoxStart ({VERSION}).",
+                    "✔ Sie verwenden bereits die neueste Version von BoxStart ({VERSION}).",
+                    "✔ Ya estás usando la última versión de BoxStart ({VERSION})."
+                ));
                 self.log_open = true;
             } else {
                 self.update_dismissed = false;
@@ -252,11 +257,13 @@ impl App {
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     if let Some(v) = &self.update_done {
-                        let t = if i18n::is_it() {
-                            format!("✔ BoxStart è stato aggiornato alla versione {v}. Riavvialo per usarla.")
-                        } else {
-                            format!("✔ BoxStart was updated to version {v}. Restart it to use it.")
-                        };
+                        let t = trf!(
+                            "✔ BoxStart è stato aggiornato alla versione {v}. Riavvialo per usarla.",
+                            "✔ BoxStart was updated to version {v}. Restart it to use it.",
+                            "✔ BoxStart a été mis à jour vers la version {v}. Redémarrez-le pour l'utiliser.",
+                            "✔ BoxStart wurde auf Version {v} aktualisiert. Starten Sie es neu, um sie zu verwenden.",
+                            "✔ BoxStart se ha actualizado a la versión {v}. Reinícialo para usarla."
+                        );
                         ui.label(RichText::new(t).color(pal.text).family(theme::bold()));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui.add(self.primary_button(tr!("↻ Riavvia BoxStart", "↻ Restart BoxStart"))).clicked() {
@@ -264,11 +271,14 @@ impl App {
                             }
                         });
                     } else if let Some(a) = &found {
-                        let t = if i18n::is_it() {
-                            format!("È disponibile BoxStart {} (stai usando la {VERSION}).", a.version)
-                        } else {
-                            format!("BoxStart {} is available (you are using {VERSION}).", a.version)
-                        };
+                        let t = trf!(
+                            "È disponibile BoxStart {} (stai usando la {VERSION}).",
+                            "BoxStart {} is available (you are using {VERSION}).",
+                            "BoxStart {} est disponible (vous utilisez la {VERSION}).",
+                            "BoxStart {} ist verfügbar (Sie verwenden {VERSION}).",
+                            "BoxStart {} está disponible (estás usando la {VERSION}).",
+                            a.version
+                        );
                         ui.label(RichText::new(t).color(pal.text).family(theme::bold()));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui.button(tr!("Più tardi", "Later")).clicked() {
@@ -558,11 +568,14 @@ impl App {
                         self.welcome_sel = None;
                         ui.close_menu();
                     }
-                    let t = if i18n::is_it() {
-                        format!("📦 Installa un .{} scaricato…", self.g().local_pkg_ext)
-                    } else {
-                        format!("📦 Install a downloaded .{}…", self.g().local_pkg_ext)
-                    };
+                    let t = trf!(
+                        "📦 Installa un .{} scaricato…",
+                        "📦 Install a downloaded .{}…",
+                        "📦 Installer un .{} téléchargé…",
+                        "📦 Heruntergeladenes .{} installieren…",
+                        "📦 Instalar un .{} descargado…",
+                        self.g().local_pkg_ext
+                    );
                     if ui.add_enabled(self.can_install() && !busy, egui::Button::new(t)).clicked() {
                         self.pending_local = true;
                         ui.close_menu();
@@ -636,62 +649,65 @@ impl App {
     /// Banner informativo sotto la barra superiore (solo per avvisi).
     fn banner(&self) -> Option<(Color32, Color32, String)> {
         let g = self.g();
-        let it = i18n::is_it();
         let p = &self.os.pretty;
         let pal = &self.pal;
+        let d = g.distro;
+        let sup = g.supported.join(", ");
         Some(match self.os.family {
             None => (
                 pal.error,
                 pal.error_bg,
-                if it {
-                    format!("{p} non è supportato: BoxStart funziona su Ubuntu e Fedora (e derivate). Puoi leggere le guide, ma l'installazione è disattivata.")
-                } else {
-                    format!("{p} is not supported: BoxStart works on Ubuntu and Fedora (and derivatives). You can read the guides, but installing is disabled.")
-                },
+                trf!(
+                    "{p} non è supportato: BoxStart funziona su Ubuntu e Fedora (e derivate). Puoi leggere le guide, ma l'installazione è disattivata.",
+                    "{p} is not supported: BoxStart works on Ubuntu and Fedora (and derivatives). You can read the guides, but installing is disabled.",
+                    "{p} n'est pas pris en charge : BoxStart fonctionne sur Ubuntu et Fedora (et leurs dérivées). Vous pouvez lire les guides, mais l'installation est désactivée.",
+                    "{p} wird nicht unterstützt: BoxStart läuft unter Ubuntu und Fedora (und Ablegern). Sie können die Anleitungen lesen, aber die Installation ist deaktiviert.",
+                    "{p} no es compatible: BoxStart funciona en Ubuntu y Fedora (y sus derivadas). Puedes leer las guías, pero la instalación está desactivada."
+                ),
             ),
             Some(f) if f != g.family => (
                 pal.warning,
                 pal.warning_bg,
-                if it {
-                    format!("Stai consultando la guida per {}, ma il tuo sistema è {p}: l'installazione è disattivata.", g.distro)
-                } else {
-                    format!("You are viewing the {} guide, but your system is {p}: installing is disabled.", g.distro)
-                },
+                trf!(
+                    "Stai consultando la guida per {d}, ma il tuo sistema è {p}: l'installazione è disattivata.",
+                    "You are viewing the {d} guide, but your system is {p}: installing is disabled.",
+                    "Vous consultez le guide pour {d}, mais votre système est {p} : l'installation est désactivée.",
+                    "Sie sehen die Anleitung für {d}, Ihr System ist aber {p}: Die Installation ist deaktiviert.",
+                    "Estás viendo la guía de {d}, pero tu sistema es {p}: la instalación está desactivada."
+                ),
             ),
             Some(Family::Ubuntu) if self.os.id != "ubuntu" => (
                 pal.warning,
                 pal.warning_bg,
-                if it {
-                    format!("{p} è una derivata di Ubuntu/Debian: alcune voci (es. gli snap) potrebbero non essere disponibili.")
-                } else {
-                    format!("{p} is an Ubuntu/Debian derivative: some items (e.g. snaps) may not be available.")
-                },
+                trf!(
+                    "{p} è una derivata di Ubuntu/Debian: alcune voci (es. gli snap) potrebbero non essere disponibili.",
+                    "{p} is an Ubuntu/Debian derivative: some items (e.g. snaps) may not be available.",
+                    "{p} est une dérivée d'Ubuntu/Debian : certains éléments (par ex. les snaps) peuvent ne pas être disponibles.",
+                    "{p} ist ein Ubuntu-/Debian-Ableger: Einige Einträge (z. B. Snaps) sind eventuell nicht verfügbar.",
+                    "{p} es una derivada de Ubuntu/Debian: algunos elementos (p. ej. los snaps) pueden no estar disponibles."
+                ),
             ),
             Some(Family::Fedora) if self.os.id != "fedora" => (
                 pal.warning,
                 pal.warning_bg,
-                if it {
-                    format!("{p} è una derivata di Fedora: alcune voci potrebbero non essere necessarie.")
-                } else {
-                    format!("{p} is a Fedora derivative: some items may not be needed.")
-                },
+                trf!(
+                    "{p} è una derivata di Fedora: alcune voci potrebbero non essere necessarie.",
+                    "{p} is a Fedora derivative: some items may not be needed.",
+                    "{p} est une dérivée de Fedora : certains éléments peuvent être inutiles.",
+                    "{p} ist ein Fedora-Ableger: Einige Einträge sind eventuell nicht nötig.",
+                    "{p} es una derivada de Fedora: algunos elementos pueden no ser necesarios."
+                ),
             ),
             Some(_) if !g.supported.contains(&self.os.version_id.as_str()) => (
                 pal.warning,
                 pal.warning_bg,
-                if it {
-                    format!(
-                        "{p} non è tra le versioni supportate ({} {}): alcune voci potrebbero non funzionare. Valuta l'aggiornamento a una versione ancora supportata.",
-                        g.distro,
-                        g.supported.join(", ")
-                    )
-                } else {
-                    format!(
-                        "{p} is not among the supported versions ({} {}): some items may not work. Consider upgrading to a supported release.",
-                        g.distro,
-                        g.supported.join(", ")
-                    )
-                },
+                trf!(
+                    "{p} non è tra le versioni supportate ({d} {sup}): alcune voci potrebbero non funzionare. Valuta l'aggiornamento a una versione ancora supportata.",
+                    "{p} is not among the supported versions ({d} {sup}): some items may not work. Consider upgrading to a supported release.",
+                    "{p} ne fait pas partie des versions prises en charge ({d} {sup}) : certains éléments peuvent ne pas fonctionner. Pensez à passer à une version prise en charge.",
+                    "{p} gehört nicht zu den unterstützten Versionen ({d} {sup}): Einige Einträge funktionieren eventuell nicht. Erwägen Sie ein Upgrade auf eine unterstützte Version.",
+                    "{p} no está entre las versiones compatibles ({d} {sup}): algunos elementos pueden no funcionar. Considera actualizar a una versión compatible."
+                ),
             ),
             Some(_) => return None,
         })
@@ -896,11 +912,14 @@ impl App {
                             }
                         }
                         if it.kind == Kind::Web {
-                            let t = if i18n::is_it() {
-                                format!("📦 Installa il pacchetto scaricato (.{})", self.g().local_pkg_ext)
-                            } else {
-                                format!("📦 Install the downloaded package (.{})", self.g().local_pkg_ext)
-                            };
+                            let t = trf!(
+                                "📦 Installa il pacchetto scaricato (.{})",
+                                "📦 Install the downloaded package (.{})",
+                                "📦 Installer le paquet téléchargé (.{})",
+                                "📦 Heruntergeladenes Paket installieren (.{})",
+                                "📦 Instalar el paquete descargado (.{})",
+                                self.g().local_pkg_ext
+                            );
                             if ui.add_enabled(can, egui::Button::new(t)).clicked() {
                                 actions.push(Action::LocalPkg);
                             }
@@ -936,7 +955,7 @@ impl App {
                     ui.horizontal(|ui| {
                         if let Some(d) = done {
                             ui.label(
-                                RichText::new(if i18n::is_it() { format!("{d} di {total} completati") } else { format!("{d} of {total} done") })
+                                RichText::new(trf!("{d} di {total} completati", "{d} of {total} done", "{d} sur {total} terminés", "{d} von {total} erledigt", "{d} de {total} completados"))
                                     .size(12.5)
                                     .color(pal.muted),
                             );
@@ -1174,7 +1193,7 @@ impl App {
                     ui.horizontal(|ui| {
                         let n = self.welcome_sel.as_ref().map(|s| s.len()).unwrap_or(0);
                         if self.can_install() {
-                            let label = if i18n::is_it() { format!("⬇ Installa il consigliato ({n})") } else { format!("⬇ Install recommended ({n})") };
+                            let label = trf!("⬇ Installa il consigliato ({n})", "⬇ Install recommended ({n})", "⬇ Installer la sélection conseillée ({n})", "⬇ Empfohlenes installieren ({n})", "⬇ Instalar lo recomendado ({n})");
                             if ui.add_enabled(!busy && n > 0, self.primary_button(label).min_size(Vec2::new(0.0, 36.0))).clicked() {
                                 let sel = self.welcome_sel.clone().unwrap_or_default();
                                 let items: Vec<_> = self.g().ordered().into_iter().filter(|i| sel.contains(i.id)).collect();
@@ -1224,7 +1243,7 @@ impl App {
             ui.set_min_height(30.0);
             if busy {
                 ui.spinner();
-                let t = if i18n::is_it() { format!("Passo {} di {total}: {current}", step.max(1)) } else { format!("Step {} of {total}: {current}", step.max(1)) };
+                let t = trf!("Passo {} di {total}: {current}", "Step {} of {total}: {current}", "Étape {} sur {total} : {current}", "Schritt {} von {total}: {current}", "Paso {} de {total}: {current}", step.max(1));
                 ui.label(RichText::new(t).family(theme::bold()));
                 ui.add(egui::ProgressBar::new(progress).desired_width(180.0).desired_height(8.0).fill(pal.accent_bg));
                 ui.label(RichText::new(format!("{:.0}%", progress * 100.0)).size(12.5).color(pal.muted));
@@ -1322,11 +1341,17 @@ impl App {
                     ui.label(RichText::new(tr!("Guide supportate (in italiano):", "Supported guides (in Italian):")).size(12.0).color(pal.muted));
                     for g in GUIDES {
                         ui.hyperlink_to(g.title, g.url);
-                        let t = if i18n::is_it() {
-                            format!("Scritta per {} {} · BoxStart supporta {} {}", g.distro, g.version, g.distro, g.range)
-                        } else {
-                            format!("Written for {} {} · BoxStart supports {} {}", g.distro, g.version, g.distro, g.range)
-                        };
+                        let t = trf!(
+                            "Scritta per {} {} · BoxStart supporta {} {}",
+                            "Written for {} {} · BoxStart supports {} {}",
+                            "Écrit pour {} {} · BoxStart prend en charge {} {}",
+                            "Geschrieben für {} {} · BoxStart unterstützt {} {}",
+                            "Escrita para {} {} · BoxStart es compatible con {} {}",
+                            g.distro,
+                            g.version,
+                            g.distro,
+                            g.range
+                        );
                         ui.label(RichText::new(t).size(11.5).color(pal.muted));
                     }
                     ui.add_space(8.0);
@@ -1448,17 +1473,33 @@ impl eframe::App for App {
                 .show(ctx, |ui| {
                     let toggle = matches!(it.kind, Kind::System | Kind::Repo);
                     let msg = if remove {
-                        if i18n::is_it() {
-                            let verb = if toggle { "disattivare" } else { "rimuovere" };
-                            format!("Vuoi davvero {verb} «{}»?", i18n::name(it))
+                        let n = i18n::name(it);
+                        if toggle {
+                            trf!(
+                                "Vuoi davvero disattivare «{n}»?",
+                                "Do you really want to disable «{n}»?",
+                                "Voulez-vous vraiment désactiver « {n} » ?",
+                                "Möchten Sie „{n}“ wirklich deaktivieren?",
+                                "¿Seguro que quieres desactivar «{n}»?"
+                            )
                         } else {
-                            let verb = if toggle { "disable" } else { "remove" };
-                            format!("Do you really want to {verb} «{}»?", i18n::name(it))
+                            trf!(
+                                "Vuoi davvero rimuovere «{n}»?",
+                                "Do you really want to remove «{n}»?",
+                                "Voulez-vous vraiment supprimer « {n} » ?",
+                                "Möchten Sie „{n}“ wirklich entfernen?",
+                                "¿Seguro que quieres eliminar «{n}»?"
+                            )
                         }
-                    } else if i18n::is_it() {
-                        format!("{}\n\nVuoi procedere con «{}»?", i18n::confirm(it), i18n::name(it))
                     } else {
-                        format!("{}\n\nDo you want to proceed with «{}»?", i18n::confirm(it), i18n::name(it))
+                        let (c, n) = (i18n::confirm(it), i18n::name(it));
+                        trf!(
+                            "{c}\n\nVuoi procedere con «{n}»?",
+                            "{c}\n\nDo you want to proceed with «{n}»?",
+                            "{c}\n\nVoulez-vous continuer avec « {n} » ?",
+                            "{c}\n\nMöchten Sie mit „{n}“ fortfahren?",
+                            "{c}\n\n¿Quieres continuar con «{n}»?"
+                        )
                     };
                     ui.set_max_width(420.0);
                     ui.label(msg);
@@ -1506,11 +1547,13 @@ impl eframe::App for App {
                             self.run(ctx, vec![(format!("{} {name}", tr!("Installazione di", "Installing")), cmd)]);
                         }
                         None => {
-                            self.job.lock().unwrap().log.push(if i18n::is_it() {
-                                format!("Nessun pacchetto .{ext} selezionato (serve zenity per il selettore di file).")
-                            } else {
-                                format!("No .{ext} package selected (zenity is needed for the file chooser).")
-                            });
+                            self.job.lock().unwrap().log.push(trf!(
+                                "Nessun pacchetto .{ext} selezionato (serve zenity per il selettore di file).",
+                                "No .{ext} package selected (zenity is needed for the file chooser).",
+                                "Aucun paquet .{ext} sélectionné (zenity est nécessaire pour le sélecteur de fichiers).",
+                                "Kein .{ext}-Paket ausgewählt (für die Dateiauswahl wird zenity benötigt).",
+                                "Ningún paquete .{ext} seleccionado (se necesita zenity para el selector de archivos)."
+                            ));
                         }
                     }
                 }
