@@ -7,12 +7,14 @@
 #[macro_use]
 mod i18n;
 mod catalog;
+mod cli;
+mod extras;
 mod icons;
 mod runner;
 mod theme;
 mod update;
 
-use catalog::{Check, Family, GUIDES, Guide, Item, Kind, REPO_URL, SITE_URL};
+use catalog::{Check, Family, GUIDES, Guide, Item, Kind, PROFILES, REPO_URL, SITE_URL};
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, RichText, Sense, Stroke, TextureHandle, Vec2};
 use runner::{OsInfo, Shared, Status};
 use std::collections::{HashMap, HashSet};
@@ -39,9 +41,9 @@ fn texture(ctx: &egui::Context, name: &str, bytes: &[u8]) -> Option<(TextureHand
 }
 
 fn main() -> eframe::Result<()> {
-    if std::env::args().any(|a| a == "--version" || a == "-V") {
-        println!("BoxStart {VERSION}");
-        return Ok(());
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(code) = cli::run(&args, VERSION) {
+        std::process::exit(code);
     }
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("BoxStart")
@@ -101,6 +103,10 @@ struct App {
     updating: bool,
     update_done: Option<String>,
     install_kind: update::InstallKind,
+    /// Ultimi articoli del blog (None = non ancora scaricati).
+    posts: Arc<Mutex<Option<Vec<extras::Post>>>>,
+    /// Messaggio temporaneo mostrato nella barra di stato.
+    notice: Option<(String, f64)>,
 }
 
 impl App {
@@ -162,7 +168,17 @@ impl App {
             updating: false,
             update_done: None,
             install_kind: update::install_kind(),
+            posts: Arc::new(Mutex::new(None)),
+            notice: None,
         };
+        {
+            let posts = app.posts.clone();
+            let c = ctx.clone();
+            std::thread::spawn(move || {
+                *posts.lock().unwrap() = Some(extras::fetch_posts(4));
+                c.request_repaint();
+            });
+        }
         if app.settings.check_updates {
             app.check_updates(ctx);
         }
@@ -301,6 +317,111 @@ impl App {
             });
     }
 
+    /// Nome di un profilo pronto nella lingua dell'interfaccia.
+    fn profile_name(key: &str) -> &'static str {
+        match key {
+            "gaming" => tr!("Gaming", "Gaming"),
+            "office" => tr!("Ufficio", "Office"),
+            "creative" => tr!("Grafica e video", "Graphics and video"),
+            "developer" => tr!("Sviluppatore", "Developer"),
+            _ => "",
+        }
+    }
+
+    /// Seleziona le voci di un elenco che si possono installare e non sono ancora installate.
+    fn select_ids<'a>(&mut self, ids: impl IntoIterator<Item = &'a str>) -> usize {
+        let mut n = 0;
+        for id in ids {
+            if let Some(it) = self.g().find(id) {
+                if !it.install.is_empty() && it.confirm.is_empty() && self.status_of(it.id) != Some(Status::Installed) && self.selected.insert(it.id) {
+                    n += 1;
+                }
+            }
+        }
+        n
+    }
+
+    fn apply_profile(&mut self, key: &str) {
+        if let Some(p) = PROFILES.iter().find(|p| p.0 == key) {
+            let n = self.select_ids(p.2.iter().copied());
+            self.category = None;
+            self.welcome = false;
+            let name = Self::profile_name(key);
+            self.flash(trf!(
+                "Profilo «{name}»: {n} voci selezionate. Controlla e premi «Installa selezionati».",
+                "Profile «{name}»: {n} items selected. Review them and press «Install selected».",
+                "Profil « {name} » : {n} éléments sélectionnés. Vérifiez puis appuyez sur « Installer la sélection ».",
+                "Profil „{name}“: {n} Einträge ausgewählt. Prüfen Sie sie und klicken Sie auf „Auswahl installieren“.",
+                "Perfil «{name}»: {n} elementos seleccionados. Revísalos y pulsa «Instalar selección»."
+            ));
+        }
+    }
+
+    fn flash(&mut self, msg: String) {
+        self.job.lock().unwrap().log.push(format!("ℹ {msg}"));
+        self.notice = Some((msg, 0.0));
+    }
+
+    fn export_choices(&mut self) {
+        let Some(path) = runner::pick_selection_file(true) else { return };
+        let ids: Vec<&str> = self
+            .g()
+            .ordered()
+            .into_iter()
+            .filter(|i| self.selected.contains(i.id) || (self.status_of(i.id) == Some(Status::Installed) && !matches!(i.check, Check::None)))
+            .map(|i| i.id)
+            .collect();
+        let n = ids.len();
+        match extras::write_selection(&path, &self.os.pretty, &ids) {
+            Ok(()) => self.flash(trf!(
+                "Esportate {n} voci in {path}",
+                "Exported {n} items to {path}",
+                "{n} éléments exportés dans {path}",
+                "{n} Einträge nach {path} exportiert",
+                "{n} elementos exportados a {path}"
+            )),
+            Err(e) => self.flash(format!("✖ {path}: {e}")),
+        }
+    }
+
+    fn import_choices(&mut self) {
+        let Some(path) = runner::pick_selection_file(false) else { return };
+        match std::fs::read_to_string(&path) {
+            Ok(t) => {
+                let ids = extras::read_selection(&t);
+                let n = self.select_ids(ids.iter().map(String::as_str));
+                self.category = None;
+                self.welcome = false;
+                self.flash(trf!(
+                    "Importate da {path}: {n} voci da installare selezionate.",
+                    "Imported from {path}: {n} items to install selected.",
+                    "Importé depuis {path} : {n} éléments à installer sélectionnés.",
+                    "Aus {path} importiert: {n} zu installierende Einträge ausgewählt.",
+                    "Importado de {path}: {n} elementos para instalar seleccionados."
+                ));
+            }
+            Err(e) => self.flash(format!("✖ {path}: {e}")),
+        }
+    }
+
+    fn copy_report(&mut self, ctx: &egui::Context) {
+        let kind = match self.install_kind {
+            update::InstallKind::Deb => "deb",
+            update::InstallKind::Rpm => "rpm",
+            update::InstallKind::Portable => "portable",
+        };
+        let log = self.job.lock().unwrap().log.clone();
+        let r = extras::system_report(VERSION, &self.os.pretty, kind, &format!("{:?}", i18n::lang()), &log);
+        ctx.copy_text(r);
+        self.flash(
+            tr!(
+                "Rapporto di sistema copiato negli appunti: incollalo nella community Telegram di Marco's Box o in una segnalazione su GitHub.",
+                "System report copied to the clipboard: paste it in the Marco's Box Telegram community or in a GitHub issue."
+            )
+            .to_string(),
+        );
+    }
+
     fn g(&self) -> &'static Guide {
         &GUIDES[self.guide]
     }
@@ -352,9 +473,12 @@ impl App {
         }
     }
 
-    fn run(&mut self, ctx: &egui::Context, steps: Vec<(String, String)>) {
+    fn run(&mut self, ctx: &egui::Context, mut steps: Vec<(String, String)>) {
         if steps.is_empty() || !self.can_install() {
             return;
+        }
+        if self.settings.snapshot {
+            steps.insert(0, (tr!("Punto di ripristino (Timeshift)", "Restore point (Timeshift)").to_string(), catalog::SNAPSHOT.to_string()));
         }
         let st = self.status.clone();
         let iq = self.icon_queue.clone();
@@ -585,6 +709,25 @@ impl App {
                         ui.close_menu();
                     }
                     ui.checkbox(&mut self.show_commands, tr!("Mostra i comandi", "Show commands"));
+                    if ui.checkbox(&mut self.settings.snapshot, tr!("Punto di ripristino prima di installare", "Restore point before installing")).on_hover_text(tr!(
+                        "Con Timeshift installato e configurato, BoxStart crea un'istantanea del sistema prima di ogni operazione.",
+                        "With Timeshift installed and set up, BoxStart takes a system snapshot before every operation."
+                    )).changed() {
+                        self.settings.save();
+                    }
+                    ui.separator();
+                    if ui.add_enabled(!busy, egui::Button::new(tr!("📦 Esporta le mie scelte…", "📦 Export my choices…"))).clicked() {
+                        ui.close_menu();
+                        self.export_choices();
+                    }
+                    if ui.add_enabled(!busy, egui::Button::new(tr!("📦 Importa le scelte…", "📦 Import choices…"))).clicked() {
+                        ui.close_menu();
+                        self.import_choices();
+                    }
+                    if ui.button(tr!("📋 Copia rapporto di sistema", "📋 Copy system report")).clicked() {
+                        ui.close_menu();
+                        self.copy_report(&ctx);
+                    }
                     ui.separator();
                     let checking = *self.update_checking.lock().unwrap();
                     if ui.add_enabled(!checking && !busy, egui::Button::new(tr!("⬆ Controlla aggiornamenti", "⬆ Check for updates"))).clicked() {
@@ -965,6 +1108,38 @@ impl App {
                 }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(tr!("🔍 Cerca…", "🔍 Search…")).desired_width(220.0));
+            });
+        });
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            ui.add_enabled_ui(can && !busy, |ui| {
+                ui.menu_button(tr!("★ Profili", "★ Profiles"), |ui| {
+                    ui.set_min_width(220.0);
+                    ui.label(RichText::new(tr!("Seleziona un gruppo di voci pronto", "Select a ready-made set of items")).size(12.0).color(pal.muted));
+                    for (key, icon, _) in PROFILES {
+                        if ui.button(format!("{icon}  {}", Self::profile_name(key))).clicked() {
+                            ui.close_menu();
+                            self.apply_profile(key);
+                        }
+                    }
+                });
+            });
+            if ui
+                .add_enabled(can && !busy, egui::Button::new(tr!("☑ Seleziona mancanti", "☑ Select missing")))
+                .on_hover_text(tr!(
+                    "Seleziona tutto ciò che non è ancora installato nella vista corrente",
+                    "Select everything not yet installed in the current view"
+                ))
+                .clicked()
+            {
+                for it in self.visible_items() {
+                    if !it.install.is_empty() && it.confirm.is_empty() && self.status_of(it.id) == Some(Status::NotInstalled) {
+                        self.selected.insert(it.id);
+                    }
+                }
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let n = self.selected.len();
                 let label = if n > 0 {
                     format!("{} ({n})", tr!("⬇ Installa selezionati", "⬇ Install selected"))
@@ -978,21 +1153,6 @@ impl App {
                 if n > 0 && ui.add_enabled(!busy, egui::Button::new("✖")).on_hover_text(tr!("Deseleziona tutto", "Clear selection")).clicked() {
                     self.selected.clear();
                 }
-                if ui
-                    .add_enabled(can && !busy, egui::Button::new(tr!("☑ Seleziona mancanti", "☑ Select missing")))
-                    .on_hover_text(tr!(
-                        "Seleziona tutto ciò che non è ancora installato nella vista corrente",
-                        "Select everything not yet installed in the current view"
-                    ))
-                    .clicked()
-                {
-                    for it in self.visible_items() {
-                        if !it.install.is_empty() && it.confirm.is_empty() && self.status_of(it.id) == Some(Status::NotInstalled) {
-                            self.selected.insert(it.id);
-                        }
-                    }
-                }
-                ui.add(egui::TextEdit::singleline(&mut self.search).hint_text(tr!("🔍 Cerca…", "🔍 Search…")).desired_width(200.0));
             });
         });
         ui.add_space(10.0);
@@ -1206,6 +1366,37 @@ impl App {
                         }
                     });
                     ui.add_space(10.0);
+                    if self.can_install() {
+                        ui.add_space(4.0);
+                        ui.label(RichText::new(tr!("Oppure parti da un profilo pronto:", "Or start from a ready-made profile:")).color(pal.muted));
+                        ui.horizontal_wrapped(|ui| {
+                            for (key, icon, _) in PROFILES {
+                                if ui.add_enabled(!busy && status_ready, egui::Button::new(format!("{icon}  {}", Self::profile_name(key)))).clicked() {
+                                    self.apply_profile(key);
+                                }
+                            }
+                        });
+                        ui.add_space(10.0);
+                    }
+                    let posts = self.posts.lock().unwrap().clone();
+                    if let Some(posts) = posts.filter(|p| !p.is_empty()) {
+                        ui.add_space(8.0);
+                        ui.label(RichText::new(tr!("Ultime da Marco's Box", "Latest from Marco's Box")).size(17.0).family(theme::bold()));
+                        egui::Frame::new()
+                            .fill(pal.card)
+                            .stroke(Stroke::new(1.0_f32, pal.border))
+                            .corner_radius(CornerRadius::same(14))
+                            .inner_margin(egui::Margin::symmetric(14, 10))
+                            .show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                for p in &posts {
+                                    ui.hyperlink_to(RichText::new(format!("›  {}", p.title)).color(pal.text), &p.link);
+                                }
+                                ui.add_space(4.0);
+                                ui.hyperlink_to(tr!("Tutti gli articoli e il podcast →", "All articles and the podcast →"), extras::BLOG_URL);
+                            });
+                        ui.add_space(10.0);
+                    }
                     let mut show = self.settings.show_welcome;
                     if ui.checkbox(&mut show, tr!("Mostra questa schermata all'avvio", "Show this screen at startup")).changed() {
                         self.settings.show_welcome = show;
@@ -1253,7 +1444,18 @@ impl App {
                 }
                 ui.label(RichText::new(short).monospace().size(11.5).color(pal.muted));
             } else {
-                match last_ok {
+                let now = ui.input(|i| i.time);
+                if let Some((msg, t0)) = &mut self.notice {
+                    if *t0 == 0.0 {
+                        *t0 = now;
+                    }
+                    if now - *t0 < 8.0 {
+                        ui.label(RichText::new(format!("ℹ {msg}")).color(pal.accent_text));
+                        ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
+                    }
+                }
+                let showing = self.notice.as_ref().is_some_and(|(_, t0)| *t0 > 0.0 && now - *t0 < 8.0);
+                if !showing { match last_ok {
                     Some(true) => {
                         ui.label(RichText::new(tr!("✔ Ultima operazione completata con successo", "✔ Last operation completed successfully")).color(pal.success));
                     }
@@ -1269,12 +1471,19 @@ impl App {
                             .color(pal.muted),
                         );
                     }
-                }
+                } }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let label = if self.log_open { tr!("📄 Registro ⬇", "📄 Log ⬇") } else { tr!("📄 Registro ⬆", "📄 Log ⬆") };
                 if ui.selectable_label(self.log_open, label).clicked() {
                     self.log_open = !self.log_open;
+                }
+                if last_ok == Some(false) && ui.button(tr!("📋 Copia rapporto", "📋 Copy report")).on_hover_text(tr!(
+                    "Copia le informazioni sul sistema e il registro, da incollare quando chiedi aiuto.",
+                    "Copies system information and the log, to paste when asking for help."
+                )).clicked() {
+                    let c = ui.ctx().clone();
+                    self.copy_report(&c);
                 }
                 if self.log_open {
                     if ui.button(tr!("Pulisci", "Clear")).clicked() {

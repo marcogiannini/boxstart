@@ -133,6 +133,16 @@ fn item_en(id: &str) -> Option<(&'static str, &'static str, &'static str, &'stat
         "dualboot" => ("Correct time when dual booting with Windows", "Sets the hardware clock to local time, as Windows does, so the clock no longer drifts when switching between systems.", "Only needed if Windows is installed on the same PC. «Disable» restores the Linux default (UTC).", ""),
         "gnome" => ("Let's customize GNOME a bit", "Extensions, themes and tweaks to make GNOME more comfortable, all explained in Marco's Box's dedicated article (in Italian).", "", ""),
         "f-extra" => ("Fedora Post-Install Guide (extras)", "For further tweaks (drivers, firmware, performance) the Fedora guide points to a very thorough external collection.", "", ""),
+        "nvidia" => ("NVIDIA drivers", "Installs the proprietary NVIDIA drivers, needed for gaming and to get the most out of the graphics card: ubuntu-drivers on Ubuntu, RPM Fusion's akmod-nvidia on Fedora.", "On Fedora with Secure Boot on, you may be asked to enroll the module key at reboot. RPM Fusion is required.", "Install the drivers only if the computer has an NVIDIA graphics card. A reboot is needed afterwards."),
+        "firmware" => ("Firmware update", "Looks for and installs firmware updates for BIOS/UEFI, SSDs, docks and devices published by manufacturers on LVFS, with fwupd.", "Some updates are applied at the next reboot.", ""),
+        "zram" => ("zram (compressed swap in RAM)", "Uses part of the RAM as compressed swap: the system stays responsive even when memory runs low, without wearing the disk.", "Active from the next reboot. Already on by default on Fedora.", ""),
+        "swappiness" => ("Use swap less (swappiness 10)", "Tells the system to keep programs in RAM as long as possible before moving them to swap: useful with slow disks or plenty of RAM.", "«Disable» restores the default value (60).", ""),
+        "power" => ("Power profiles", "Adds the Power Saver, Balanced and Performance profiles to the system menu: on laptops it makes the battery last longer.", "Pick the profile from GNOME's top-right menu.", ""),
+        "firewall" => ("Firewall", "Turns on the firewall to block unrequested incoming connections: ufw on Ubuntu (off by default), firewalld on Fedora.", "For a full security and privacy check, try BoxSentry in the Utilities category.", ""),
+        "timeshift" => ("Timeshift (restore points)", "Saves system snapshots to roll back to if an update or installation goes wrong. BoxStart uses it to create a restore point before every operation.", "Open it once to choose where to save snapshots: from then on BoxStart creates a restore point before every installation.", ""),
+        "extmanager" => ("Extension Manager", "Find, install and configure GNOME extensions from an app, without going through the browser.", "", ""),
+        "tweaks" => ("GNOME Tweaks", "Advanced GNOME settings: fonts, themes, window buttons, startup apps and more.", "", ""),
+        "appindicator" => ("Tray icons (AppIndicator)", "Brings back the top-bar icons of programs such as Telegram, Steam or Dropbox, which GNOME otherwise hides.", "After installing, enable it from Extensions or Extension Manager (you may need to log out and back in).", ""),
         "ac-photocraft" => ("PhotoCraft", "Photo editing and raster graphics with layers and PSD files: a free alternative to Adobe Photoshop.", AC_TIP, ""),
         "ac-vectorcraft" => ("VectorCraft", "Vector graphics and illustration: a free alternative to Adobe Illustrator.", AC_TIP, ""),
         "ac-filmcraft" => ("FilmCraft", "Video editing with a multitrack timeline, color and audio: a free alternative to Adobe Premiere Pro.", AC_TIP, ""),
@@ -187,6 +197,9 @@ fn category_en(key: &str) -> Option<&'static str> {
         "Giochi" => "Gaming",
         "Utility" => "Utilities",
         "Suggerimenti" => "Tips",
+        "Driver e hardware" => "Drivers and hardware",
+        "Sicurezza e backup" => "Security and backup",
+        "Desktop GNOME" => "GNOME desktop",
         "ArtCraft" => "ArtCraft",
         _ => return None,
     })
@@ -247,7 +260,7 @@ mod tests {
             }
         }
         // tutti i tr!("it", "en") presenti nei sorgenti
-        let srcs = [include_str!("../main.rs"), include_str!("../runner.rs"), include_str!("../catalog.rs"), include_str!("../update.rs")];
+        let srcs = [include_str!("../main.rs"), include_str!("../runner.rs"), include_str!("../catalog.rs"), include_str!("../update.rs"), include_str!("../cli.rs")];
         let mut n = 0;
         for src in srcs {
             let mut rest = src;

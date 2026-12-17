@@ -1,6 +1,6 @@
 [package]
 name = "boxstart"
-version = "1.6.0"
+version = "2.0.0"
 edition = "2024"
 description = "La post-installazione di Linux in un clic, secondo le guide di Marco's Box."
 authors = ["Marco Giannini - Marco's Box"]
@@ -41,6 +41,7 @@ assets = [
   ["assets/boxstart.desktop", "usr/share/applications/", "644"],
   ["assets/boxstart.png", "usr/share/icons/hicolor/256x256/apps/boxstart.png", "644"],
   ["assets/boxstart-512.png", "usr/share/icons/hicolor/512x512/apps/boxstart.png", "644"],
+  ["assets/io.github.marcogiannini.boxstart.metainfo.xml", "usr/share/metainfo/", "644"],
   ["README.md", "usr/share/doc/boxstart/README.md", "644"],
 ]
 
@@ -53,6 +54,7 @@ assets = [
   { source = "assets/boxstart.desktop", dest = "/usr/share/applications/boxstart.desktop", mode = "644" },
   { source = "assets/boxstart.png", dest = "/usr/share/icons/hicolor/256x256/apps/boxstart.png", mode = "644" },
   { source = "assets/boxstart-512.png", dest = "/usr/share/icons/hicolor/512x512/apps/boxstart.png", mode = "644" },
+  { source = "assets/io.github.marcogiannini.boxstart.metainfo.xml", dest = "/usr/share/metainfo/io.github.marcogiannini.boxstart.metainfo.xml", mode = "644" },
   { source = "README.md", dest = "/usr/share/doc/boxstart/README.md", mode = "644", doc = true },
   { source = "LICENSE", dest = "/usr/share/licenses/boxstart/LICENSE", mode = "644" },
 ]

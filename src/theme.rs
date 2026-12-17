@@ -261,11 +261,13 @@ pub struct Settings {
     pub theme: ThemeMode,
     pub show_welcome: bool,
     pub check_updates: bool,
+    /// Crea un punto di ripristino Timeshift prima di ogni operazione.
+    pub snapshot: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: ThemeMode::Auto, show_welcome: true, check_updates: true }
+        Self { theme: ThemeMode::Auto, show_welcome: true, check_updates: true, snapshot: true }
     }
 }
 
@@ -286,6 +288,7 @@ impl Settings {
                         "theme" => s.theme = ThemeMode::parse(v),
                         "show_welcome" => s.show_welcome = v.trim() != "false",
                         "check_updates" => s.check_updates = v.trim() != "false",
+                        "snapshot" => s.snapshot = v.trim() != "false",
                         _ => {}
                     }
                 }
@@ -302,10 +305,11 @@ impl Settings {
             let _ = std::fs::write(
                 p,
                 format!(
-                    "theme={}\nshow_welcome={}\ncheck_updates={}\n",
+                    "theme={}\nshow_welcome={}\ncheck_updates={}\nsnapshot={}\n",
                     self.theme.as_str(),
                     self.show_welcome,
-                    self.check_updates
+                    self.check_updates,
+                    self.snapshot
                 ),
             );
         }

@@ -51,7 +51,7 @@ Su versioni non più supportate BoxStart funziona lo stesso, ma mostra un avviso
 alla versione: per esempio su Ubuntu 22.04 Java, 7-Zip e libfuse2 hanno nomi diversi.
 
 ### Un solo catalogo, i comandi di ogni distribuzione
-Ubuntu e Fedora hanno le stesse 14 categorie e le stesse voci; cambia solo il modo di installarle.
+Ubuntu e Fedora hanno le stesse 17 categorie e le stesse voci; cambia solo il modo di installarle.
 
 | Voce | Ubuntu | Fedora |
 |---|---|---|
@@ -73,12 +73,15 @@ Ubuntu e Fedora hanno le stesse 14 categorie e le stesse voci; cambia solo il mo
 - **Sistema**: aggiornamento completo (anche snap e Flatpak), aggiorna e riavvia, pulizia dei pacchetti orfani.
 - **Repository**: repository aggiuntivi, Flatpak e Flathub.
 - **Codec e formati**: codec multimediali, archivi zip/7z/RAR.
+- **Driver e hardware**: driver NVIDIA, aggiornamento del firmware (fwupd), zram, swappiness, profili energetici.
+- **Sicurezza e backup**: firewall (ufw su Ubuntu, firewalld su Fedora), Timeshift.
 - **Essenziali**: font Caladea e Carlito, [font Aptos di Microsoft](https://www.microsoft.com/en-us/download/details.aspx?id=106087), curl, Java, supporto AppImage.
 - **Programmi**: Telegram, Chrome, Brave, Vivaldi, Edge, Opera GX, aMule, LibreOffice Base, GIMP + G'MIC,
   Inkscape, Blender, [SketchCraft](https://github.com/jasonsutter87/sketchcraft), Calibre, VLC, Brasero,
   Kdenlive, Audacity, OBS Studio, Visual Studio Code, Steam, gestore pacchetti avanzato, strumenti di compilazione,
   [BoxSentry](https://github.com/marcogiannini/boxsentry).
-- **Suggerimenti**: orario corretto in dual boot con Windows, personalizzazione di GNOME.
+- **Desktop GNOME**: Extension Manager, GNOME Tweaks, icone AppIndicator, guida alla personalizzazione di GNOME.
+- **Suggerimenti**: orario corretto in dual boot con Windows.
 - **ArtCraft**: le 12 app di [ArtCraft](https://github.com/storytold) in Flatpak (PhotoCraft, VectorCraft, FilmCraft,
   LightCraft, EffectCraft, DesignCraft, PrintCraft, WordCraft, GridCraft, DeckCraft, CADCraft, SoundCraft).
 
@@ -92,7 +95,11 @@ scegliendo il pacchetto giusto per la distribuzione e l'architettura.
 
 ### Funzioni
 - Riconoscimento automatico della distribuzione (`/etc/os-release`) e proposta della guida giusta.
-- Schermata di benvenuto con i passaggi consigliati da installare in un clic.
+- Schermata di benvenuto con i passaggi consigliati da installare in un clic e le ultime novità di Marco's Box.
+- **Profili pronti** «Gaming», «Ufficio», «Grafica e video» e «Sviluppatore»: un gruppo di voci in un clic.
+- **Punto di ripristino** con Timeshift prima di ogni operazione (se Timeshift è installato e configurato).
+- **Esporta e importa le scelte** in un file `.boxstart`, per preparare un altro PC allo stesso modo.
+- **Rapporto di sistema** da copiare e incollare quando chiedi aiuto nella community.
 - Aspetto in stile GNOME/libadwaita, tema chiaro/scuro che segue GNOME (o scelto a mano), carattere di sistema.
 - Icone vere dei programmi installati, schede a griglia e avanzamento per categoria.
 - Installazione singola o multipla: la password di amministratore viene chiesta una sola volta (pkexec).
@@ -137,6 +144,19 @@ all'avvio», e controllare a mano con «Controlla aggiornamenti»). Se l'hai ins
 «Aggiorna ora» scarica e installa il nuovo pacchetto con il gestore pacchetti del sistema; poi basta
 riavviare BoxStart. La versione portabile apre invece la pagina di download.
 
+### Riga di comando
+BoxStart si usa anche dal terminale, per esempio negli script o per preparare più computer:
+```bash
+boxstart --list                       # tutte le voci per questo sistema e il loro stato
+boxstart --install codecs,vlc,steam   # installa una o più voci
+boxstart --profile gaming --yes       # installa un profilo senza chiedere conferma
+boxstart --import scelte.boxstart     # installa le voci salvate da un altro PC
+boxstart --remove steam               # rimuove una voce
+boxstart --report                     # rapporto di sistema da condividere
+boxstart --help                       # tutte le opzioni
+```
+Le voci già installate vengono saltate e la password viene chiesta una sola volta.
+
 ### Compilare da sorgente
 Serve Rust 1.85 o successivo ([rustup.rs](https://rustup.rs)).
 ```bash
@@ -159,6 +179,8 @@ cargo generate-rpm             # pacchetto .rpm in target/generate-rpm/
 | `src/theme.rs` | palette chiara/scura, font di sistema, tema di GNOME, impostazioni |
 | `src/icons.rs` | ricerca delle icone dei programmi nel sistema |
 | `src/update.rs` | controllo e installazione degli aggiornamenti di BoxStart |
+| `src/extras.rs` | novità dal blog (RSS), rapporto di sistema, file di esportazione delle scelte |
+| `src/cli.rs` | riga di comando |
 | `src/main.rs` | interfaccia grafica |
 
 Per provare l'interfaccia simulando un'altra distro o lingua:
@@ -171,6 +193,7 @@ test in `src/i18n/mod.rs`; `cargo test` segnala ogni testo non tradotto.
 Aggiorna `version` in `Cargo.toml`, scrivi le note in `.github/release-notes/vX.Y.Z.md`, poi crea il tag
 (`git tag vX.Y.Z && git push origin vX.Y.Z`) oppure avvia *Actions → Release → Run workflow* indicando il tag:
 GitHub Actions compila su Ubuntu 22.04 e pubblica la release con `.deb`, `.rpm`, binario e somme SHA256.
+Le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
 ---
 
@@ -192,7 +215,12 @@ Mint, Zorin OS and Pop!_OS); Fedora 44 and 45 (and derivatives). Older releases 
 - Repositories, multimedia codecs, archive support, Caladea/Carlito and Microsoft Aptos fonts, Java,
   AppImage support and over 20 programs (Chrome, Brave, VLC, GIMP, Inkscape, Blender, Kdenlive, OBS Studio,
   Visual Studio Code, Steam…), plus SketchCraft, BoxSentry and the 12 ArtCraft apps as Flatpaks.
-- Welcome screen with the recommended steps, installed in one click.
+- Welcome screen with the recommended steps, installed in one click, and the latest Marco's Box news.
+- Ready-made profiles (Gaming, Office, Graphics and video, Developer), a Timeshift restore point before every
+  operation, export/import of your choices, and a system report to paste when asking for help.
+- NVIDIA drivers, firmware updates, zram, power profiles, firewall and GNOME tools (Extension Manager, Tweaks,
+  AppIndicator).
+- Command line: `boxstart --install codecs,vlc`, `--profile gaming`, `--import file.boxstart`, `--list`, `--help`.
 - GNOME/libadwaita look with a light/dark theme that follows GNOME, real program icons, per-category progress.
 - Batch installation with a single password prompt (pkexec), progress bar, collapsible log and desktop
   notifications; «Show commands» displays exactly what will run.
@@ -235,6 +263,8 @@ Linux Mint, Zorin OS, Pop!_OS) ; Fedora 44 et 45 (et dérivées).
   de 20 programmes, plus SketchCraft, BoxSentry et les 12 applications ArtCraft en Flatpak.
 - Écran d'accueil avec les étapes conseillées, thème clair/sombre qui suit GNOME, installation groupée avec
   un seul mot de passe, journal et notifications.
+- Profils prêts à l'emploi, point de restauration Timeshift avant chaque opération, export/import des choix,
+  pilotes NVIDIA, micrologiciel, pare-feu, outils GNOME et ligne de commande (`boxstart --help`).
 - Mise à jour automatique de BoxStart en un clic.
 - Interface en français, anglais, italien, allemand et espagnol selon la langue du système (anglais par défaut).
 
@@ -268,6 +298,8 @@ Zorin OS, Pop!_OS); Fedora 44 und 45 (und Ableger).
   über 20 Programme, dazu SketchCraft, BoxSentry und die 12 ArtCraft-Apps als Flatpak.
 - Willkommensbildschirm mit den empfohlenen Schritten, helles/dunkles Design passend zu GNOME, gemeinsame
   Installation mit nur einer Passwortabfrage, Protokoll und Benachrichtigungen.
+- Fertige Profile, Timeshift-Wiederherstellungspunkt vor jedem Vorgang, Export/Import der Auswahl,
+  NVIDIA-Treiber, Firmware, Firewall, GNOME-Werkzeuge und Kommandozeile (`boxstart --help`).
 - Automatische Aktualisierung von BoxStart mit einem Klick.
 - Oberfläche auf Deutsch, Englisch, Italienisch, Französisch und Spanisch je nach Systemsprache
   (sonst Englisch).
@@ -302,6 +334,9 @@ Zorin OS, Pop!_OS); Fedora 44 y 45 (y derivadas).
   AppImage y más de 20 programas, además de SketchCraft, BoxSentry y las 12 apps de ArtCraft en Flatpak.
 - Pantalla de bienvenida con los pasos recomendados, tema claro/oscuro que sigue a GNOME, instalación en grupo
   con una sola contraseña, registro y notificaciones.
+- Perfiles ya preparados, punto de restauración de Timeshift antes de cada operación, exportar/importar
+  elecciones, controladores NVIDIA, firmware, cortafuegos, herramientas de GNOME y línea de comandos
+  (`boxstart --help`).
 - Actualización automática de BoxStart con un clic.
 - Interfaz en español, inglés, italiano, francés y alemán según el idioma del sistema (inglés por defecto).
 

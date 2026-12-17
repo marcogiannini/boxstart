@@ -107,6 +107,22 @@ pub type Shared = Arc<Mutex<JobState>>;
 
 /// Esegue una sequenza di passi (titolo, script) come root in un unico pkexec,
 /// così la password viene chiesta una sola volta.
+/// Script bash unico che esegue tutti i passi, segnando inizio, esito e fallimenti di ciascuno.
+pub fn build_script(steps: &[(String, String)]) -> String {
+    let mut script = String::from("exec 2>&1\nexport LC_ALL=C.UTF-8\nFAIL=0\n");
+    for (title, body) in steps {
+        script.push_str(&format!(
+            "echo {}\nif ( {} ); then echo {}; else echo {}; FAIL=1; fi\n",
+            shell_quote(&format!("@@STEP {title}")),
+            body,
+            shell_quote(&format!("✔ {} {title}", tr!("Completato:", "Completed:"))),
+            shell_quote(&format!("✖ {} {title}", tr!("Errore durante:", "Error during:"))),
+        ));
+    }
+    script.push_str("exit $FAIL\n");
+    script
+}
+
 pub fn run_steps(state: Shared, ctx: egui::Context, steps: Vec<(String, String)>, on_done: impl FnOnce() + Send + 'static) {
     {
         let mut s = state.lock().unwrap();
@@ -129,17 +145,7 @@ pub fn run_steps(state: Shared, ctx: egui::Context, steps: Vec<(String, String)>
         ));
     }
 
-    let mut script = String::from("exec 2>&1\nexport LC_ALL=C.UTF-8\nFAIL=0\n");
-    for (title, body) in &steps {
-        script.push_str(&format!(
-            "echo {}\n( {} ) || {{ echo {}; FAIL=1; }}\n",
-            shell_quote(&format!("@@STEP {title}")),
-            body,
-            shell_quote(&format!("✖ {} {title}", tr!("Errore durante:", "Error during:"))),
-        ));
-        script.push_str(&format!("[ $FAIL = 0 ] && echo {}\n", shell_quote(&format!("✔ {} {title}", tr!("Completato:", "Completed:")))));
-    }
-    script.push_str("exit $FAIL\n");
+    let script = build_script(&steps);
 
     std::thread::spawn(move || {
         let push = |line: String| {
@@ -267,6 +273,37 @@ pub fn pick_package(ext: &str) -> Option<String> {
         .ok()?;
     let p = String::from_utf8_lossy(&out.stdout).trim().to_string();
     (out.status.success() && p.ends_with(&format!(".{ext}"))).then_some(p)
+}
+
+/// Selettore per salvare (save=true) o aprire un file di selezione di BoxStart.
+pub fn pick_selection_file(save: bool) -> Option<String> {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let title = if save {
+        tr!("Esporta le scelte di BoxStart", "Export BoxStart choices")
+    } else {
+        tr!("Importa le scelte di BoxStart", "Import BoxStart choices")
+    };
+    let mut args = vec![
+        "--file-selection".to_string(),
+        format!("--title={title}"),
+        "--file-filter=BoxStart (*.boxstart) | *.boxstart".to_string(),
+    ];
+    if save {
+        args.push("--save".into());
+        args.push("--confirm-overwrite".into());
+        args.push(format!("--filename={home}/boxstart.boxstart"));
+    } else {
+        args.push(format!("--filename={home}/"));
+    }
+    let out = Command::new("zenity").args(&args).stderr(Stdio::null()).output().ok()?;
+    let mut p = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if !out.status.success() || p.is_empty() {
+        return None;
+    }
+    if save && !p.ends_with(".boxstart") {
+        p.push_str(".boxstart");
+    }
+    Some(p)
 }
 
 fn downloads_dir() -> String {

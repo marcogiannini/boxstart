@@ -176,6 +176,8 @@ pub const CATEGORIES: &[(&str, &str)] = &[
     ("Sistema", "🔄"),
     ("Repository", "📦"),
     ("Codec e formati", "🎬"),
+    ("Driver e hardware", "🛠"),
+    ("Sicurezza e backup", "☑"),
     ("Essenziali", "⚙"),
     ("Messaggistica", "💬"),
     ("Browser", "🌐"),
@@ -184,9 +186,18 @@ pub const CATEGORIES: &[(&str, &str)] = &[
     ("Svago e multimedia", "🎵"),
     ("Coding", "🖥"),
     ("Giochi", "🎮"),
+    ("Desktop GNOME", "📋"),
     ("Utility", "🔧"),
     ("Suggerimenti", "ℹ"),
     ("ArtCraft", "★"),
+];
+
+/// Profili pronti: chiave, icona, voci da selezionare.
+pub const PROFILES: &[(&str, &str, &[&str])] = &[
+    ("gaming", "🎮", &["repos", "flatpak", "codecs", "archives", "steam", "obs", "telegram", "power"]),
+    ("office", "📄", &["repos", "codecs", "archives", "fonts", "aptos", "lobase", "java", "calibre", "chrome"]),
+    ("creative", "🎨", &["repos", "flatpak", "codecs", "gimp", "inkscape", "blender", "sketchcraft", "kdenlive", "audacity", "obs"]),
+    ("developer", "🖥", &["curl", "archives", "buildtools", "java", "vscode", "flatpak", "libfuse2", "pkgmanager"]),
 ];
 
 const RECOMMENDED: &[&str] = &["repos", "flatpak", "update", "codecs", "archives", "fonts", "vlc"];
@@ -345,6 +356,26 @@ const DUALBOOT: Option<Cmds> = cmds!(
     Check::Shell("[ \"$(timedatectl show -p LocalRTC --value 2>/dev/null)\" = yes ]"),
     "timedatectl set-local-rtc 1 --adjust-system-clock && timedatectl",
     "timedatectl set-local-rtc 0 --adjust-system-clock && timedatectl"
+);
+
+const FIRMWARE: &str = concat!(
+    "command -v fwupdmgr >/dev/null 2>&1 || { if command -v apt-get >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive apt-get install -y fwupd; else dnf install -y fwupd; fi; } || exit 1; ",
+    "fwupdmgr refresh --force; fwupdmgr update -y --no-reboot-check; rc=$?; ",
+    "[ $rc -eq 0 ] || [ $rc -eq 2 ] || exit $rc; echo 'Firmware: OK'"
+);
+
+const SWAPPINESS: Option<Cmds> = cmds!(
+    Kind::System,
+    Check::Shell("[ \"$(cat /proc/sys/vm/swappiness)\" -le 10 ]"),
+    "echo 'vm.swappiness=10' > /etc/sysctl.d/99-boxstart-swappiness.conf && sysctl -w vm.swappiness=10",
+    "rm -f /etc/sysctl.d/99-boxstart-swappiness.conf && sysctl -w vm.swappiness=60"
+);
+
+/// Punto di ripristino con Timeshift prima di ogni operazione (se Timeshift è installato e configurato).
+pub const SNAPSHOT: &str = concat!(
+    "if command -v timeshift >/dev/null 2>&1 && [ -s /etc/timeshift/timeshift.json ]; then ",
+    "timeshift --create --scripted --comments \"BoxStart $(date '+%F %R')\" || echo '⚠ Timeshift: punto di ripristino non creato / restore point not created'; ",
+    "else echo 'Timeshift non configurato: nessun punto di ripristino / Timeshift not set up: no restore point'; fi"
 );
 
 const CHECK_7Z: Check = Check::Shell("command -v 7z >/dev/null 2>&1 || command -v 7zz >/dev/null 2>&1");
@@ -540,6 +571,162 @@ pub const CATALOG: &[Entry] = &[
             dnf_rm!("p7zip-plugins", "unrar")
         ),
     },
+    // ── Driver e hardware
+    Entry {
+        id: "nvidia",
+        name: "Driver NVIDIA",
+        category: "Driver e hardware",
+        description: "Installa i driver proprietari NVIDIA, indispensabili per giocare e per sfruttare la scheda video: ubuntu-drivers su Ubuntu, akmod-nvidia di RPM Fusion su Fedora.",
+        url: "",
+        confirm: "Installa i driver solo se il computer ha una scheda video NVIDIA. Al termine serve un riavvio.",
+        tip: "Su Fedora, con il Secure Boot attivo, al riavvio può essere chiesto di registrare la chiave del modulo. Serve RPM Fusion.",
+        ubuntu: cmds!(
+            Kind::Apt,
+            Check::Shell("dpkg-query -W -f='${Package} ${db:Status-Status}\\n' 'nvidia-driver-*' 2>/dev/null | grep -q ' installed$'"),
+            apt!("apt-get install -y ubuntu-drivers-common && { ubuntu-drivers install || ubuntu-drivers autoinstall; }"),
+            apt!("apt-get remove -y --purge '^nvidia-driver-.*' && apt-get -y autoremove")
+        ),
+        fedora: cmds!(
+            Kind::Dnf,
+            Check::Pkg(&["akmod-nvidia"]),
+            need_rpmfusion!(
+                "dnf install -y akmod-nvidia xorg-x11-drv-nvidia-cuda && ",
+                "echo 'Attendi qualche minuto che il modulo venga compilato (akmods) prima di riavviare. / Wait a few minutes for akmods to build the module before rebooting.'"
+            ),
+            dnf_rm!("xorg-x11-drv-nvidia-cuda", "akmod-nvidia")
+        ),
+    },
+    Entry {
+        id: "firmware",
+        name: "Aggiornamento del firmware",
+        category: "Driver e hardware",
+        description: "Cerca e installa gli aggiornamenti del firmware di BIOS/UEFI, SSD, dock e periferiche pubblicati dai produttori su LVFS, con fwupd.",
+        url: "https://fwupd.org/",
+        confirm: "",
+        tip: "Alcuni aggiornamenti vengono applicati al riavvio successivo.",
+        ubuntu: cmds!(Kind::System, Check::None, FIRMWARE, ""),
+        fedora: cmds!(Kind::System, Check::None, FIRMWARE, ""),
+    },
+    Entry {
+        id: "zram",
+        name: "zram (swap compresso in RAM)",
+        category: "Driver e hardware",
+        description: "Usa una parte della RAM come swap compresso: il sistema resta reattivo anche quando la memoria scarseggia, senza consumare il disco.",
+        url: "",
+        confirm: "",
+        tip: "Diventa attivo dal prossimo riavvio. Su Fedora è già attivo di serie.",
+        ubuntu: cmds!(
+            Kind::Apt,
+            Check::Shell("[ -e /dev/zram0 ] || dpkg-query -W -f='${db:Status-Status}' systemd-zram-generator 2>/dev/null | grep -qx installed"),
+            apt!("apt-get install -y systemd-zram-generator || apt-get install -y zram-config"),
+            apt_rm!("systemd-zram-generator", "zram-config")
+        ),
+        fedora: cmds!(
+            Kind::Dnf,
+            Check::Shell("[ -e /dev/zram0 ] || rpm -q zram-generator-defaults >/dev/null 2>&1"),
+            "dnf install -y zram-generator-defaults",
+            dnf_rm!("zram-generator-defaults")
+        ),
+    },
+    Entry {
+        id: "swappiness",
+        name: "Usa meno lo swap (swappiness 10)",
+        category: "Driver e hardware",
+        description: "Dice al sistema di tenere i programmi in RAM il più a lungo possibile prima di spostarli nello swap: utile soprattutto con dischi lenti o tanta RAM.",
+        url: "",
+        confirm: "",
+        tip: "«Disattiva» ripristina il valore predefinito (60).",
+        ubuntu: SWAPPINESS,
+        fedora: SWAPPINESS,
+    },
+    Entry {
+        id: "power",
+        name: "Profili energetici",
+        category: "Driver e hardware",
+        description: "Aggiunge i profili Risparmio energetico, Bilanciato e Prestazioni al menu di sistema: sui portatili allunga la durata della batteria.",
+        url: "",
+        confirm: "",
+        tip: "Il profilo si sceglie poi dal menu in alto a destra di GNOME.",
+        ubuntu: cmds!(Kind::Apt, Check::Shell("command -v powerprofilesctl >/dev/null 2>&1"), apt!("apt-get install -y power-profiles-daemon"), ""),
+        fedora: cmds!(
+            Kind::Dnf,
+            Check::Shell("command -v powerprofilesctl >/dev/null 2>&1"),
+            "dnf install -y tuned-ppd || dnf install -y power-profiles-daemon",
+            ""
+        ),
+    },
+    // ── Sicurezza e backup
+    Entry {
+        id: "firewall",
+        name: "Firewall",
+        category: "Sicurezza e backup",
+        description: "Attiva il firewall per bloccare le connessioni in entrata non richieste: ufw su Ubuntu (spento di serie), firewalld su Fedora.",
+        url: "https://github.com/marcogiannini/boxsentry",
+        confirm: "",
+        tip: "Per un controllo completo di sicurezza e privacy prova BoxSentry, nella categoria Utility.",
+        ubuntu: cmds!(
+            Kind::System,
+            Check::Shell("grep -q '^ENABLED=yes' /etc/ufw/ufw.conf 2>/dev/null"),
+            apt!("apt-get install -y ufw && ufw default deny incoming && ufw default allow outgoing && ufw --force enable"),
+            "ufw disable"
+        ),
+        fedora: cmds!(
+            Kind::System,
+            Check::Shell("systemctl is-active --quiet firewalld"),
+            "dnf install -y firewalld && systemctl enable --now firewalld",
+            "systemctl disable --now firewalld"
+        ),
+    },
+    Entry {
+        id: "timeshift",
+        name: "Timeshift (punti di ripristino)",
+        category: "Sicurezza e backup",
+        description: "Salva istantanee del sistema da cui tornare indietro se un aggiornamento o un'installazione va storta. BoxStart lo usa per creare un punto di ripristino prima di ogni operazione.",
+        url: "https://github.com/linuxmint/timeshift",
+        confirm: "",
+        tip: "Aprilo una volta per scegliere dove salvare le istantanee: da quel momento BoxStart crea un punto di ripristino prima di ogni installazione.",
+        ubuntu: apt_pkg!("timeshift"),
+        fedora: dnf_pkg!("timeshift"),
+    },
+    // ── Desktop GNOME
+    Entry {
+        id: "extmanager",
+        name: "Extension Manager",
+        category: "Desktop GNOME",
+        description: "Cerca, installa e configura le estensioni di GNOME da un'applicazione, senza passare dal browser.",
+        url: "https://github.com/mjakeman/extension-manager",
+        confirm: "",
+        tip: "",
+        ubuntu: apt_pkg!("gnome-shell-extension-manager"),
+        fedora: cmds!(
+            Kind::Flatpak,
+            Check::Shell("flatpak info com.mattjakeman.ExtensionManager >/dev/null 2>&1"),
+            with_flathub!("flatpak install -y --noninteractive flathub com.mattjakeman.ExtensionManager"),
+            "flatpak uninstall -y --noninteractive com.mattjakeman.ExtensionManager"
+        ),
+    },
+    Entry {
+        id: "tweaks",
+        name: "GNOME Tweaks (Ritocchi)",
+        category: "Desktop GNOME",
+        description: "Impostazioni avanzate di GNOME: caratteri, temi, pulsanti delle finestre, programmi all'avvio e altro ancora.",
+        url: "",
+        confirm: "",
+        tip: "",
+        ubuntu: apt_pkg!("gnome-tweaks"),
+        fedora: dnf_pkg!("gnome-tweaks"),
+    },
+    Entry {
+        id: "appindicator",
+        name: "Icone nell'area di notifica (AppIndicator)",
+        category: "Desktop GNOME",
+        description: "Riporta in alto le icone di programmi come Telegram, Steam o Dropbox, che su GNOME altrimenti non si vedono.",
+        url: "",
+        confirm: "",
+        tip: "Dopo l'installazione attivala da Estensioni o da Extension Manager (può servire uscire e rientrare).",
+        ubuntu: apt_pkg!("gnome-shell-extension-appindicator"),
+        fedora: dnf_pkg!("gnome-shell-extension-appindicator"),
+    },
     // ── Essenziali
     Entry {
         id: "fonts",
@@ -641,9 +828,9 @@ pub const CATALOG: &[Entry] = &[
             Kind::Deb,
             Check::Pkg(&["google-chrome-stable"]),
             apt!(
-                "set -e; T=$(mktemp -d); cd \"$T\"; ",
-                "wget -nv https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb; ",
-                "apt-get install -y ./google-chrome-stable_current_amd64.deb; cd /; rm -rf \"$T\""
+                "T=$(mktemp -d); chmod 755 \"$T\"; trap 'rm -rf \"$T\"' EXIT; ",
+                "wget -nv -O \"$T/chrome.deb\" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && ",
+                "chmod 644 \"$T/chrome.deb\" && apt-get install -y \"$T/chrome.deb\""
             ),
             apt_rm!("google-chrome-stable")
         ),
@@ -899,9 +1086,9 @@ pub const CATALOG: &[Entry] = &[
             Kind::Deb,
             Check::PkgAny(&["steam-launcher", "steam-installer", "steam"]),
             apt!(
-                "set -e; T=$(mktemp -d); cd \"$T\"; ",
-                "wget -nv -O steam.deb https://cdn.akamai.steamstatic.com/client/installer/steam.deb; ",
-                "apt-get install -y ./steam.deb; cd /; rm -rf \"$T\""
+                "T=$(mktemp -d); chmod 755 \"$T\"; trap 'rm -rf \"$T\"' EXIT; ",
+                "wget -nv -O \"$T/steam.deb\" https://cdn.akamai.steamstatic.com/client/installer/steam.deb && ",
+                "chmod 644 \"$T/steam.deb\" && apt-get install -y \"$T/steam.deb\""
             ),
             apt_rm!("steam-launcher", "steam-installer")
         ),
@@ -961,7 +1148,7 @@ pub const CATALOG: &[Entry] = &[
     Entry {
         id: "gnome",
         name: "Personalizziamo un po' GNOME",
-        category: "Suggerimenti",
+        category: "Desktop GNOME",
         description: "Estensioni, temi e ritocchi per rendere GNOME più comodo: tutto spiegato nell'articolo dedicato di Marco's Box.",
         url: "https://www.marcosbox.com/2025/04/08/personalizziamo-un-po-gnome-versione-2025/",
         confirm: "",
@@ -1023,6 +1210,7 @@ mod tests {
                     }
                     let st = std::process::Command::new("bash").args(["-n", "-c", script]).status().unwrap();
                     assert!(st.success(), "script non valido in {}: {}", e.id, script);
+                    assert!(!script.contains("set -e"), "{}: set -e non funziona dentro build_script, usa &&", e.id);
                 }
             }
         }

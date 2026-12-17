@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.marcogiannini.boxstart</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>BoxStart</name>
+  <summary>Linux post-installation in one click</summary>
+  <summary xml:lang="it">La post-installazione di Linux in un clic</summary>
+  <summary xml:lang="fr">La post-installation de Linux en un clic</summary>
+  <summary xml:lang="de">Linux nach der Installation mit einem Klick einrichten</summary>
+  <summary xml:lang="es">La postinstalación de Linux en un clic</summary>
+  <developer id="io.github.marcogiannini">
+    <name>Marco Giannini — Marco's Box</name>
+  </developer>
+  <description>
+    <p>BoxStart brings the Marco's Box post-installation guides into a graphical interface. It detects Ubuntu or Fedora (and their derivatives) and installs repositories, codecs, drivers, fonts and programs with one click, each with the distribution's own tools.</p>
+    <p xml:lang="it">BoxStart porta in un'interfaccia grafica le guide post-installazione di Marco's Box. Riconosce Ubuntu o Fedora (e derivate) e installa con un clic repository, codec, driver, font e programmi, ognuno con gli strumenti della distribuzione.</p>
+    <p xml:lang="fr">BoxStart transforme les guides de post-installation de Marco's Box en une interface graphique. Il détecte Ubuntu ou Fedora (et leurs dérivées) et installe en un clic dépôts, codecs, pilotes, polices et programmes.</p>
+    <p xml:lang="de">BoxStart bringt die Einrichtungsanleitungen von Marco's Box in eine grafische Oberfläche. Es erkennt Ubuntu oder Fedora (und Ableger) und installiert Paketquellen, Codecs, Treiber, Schriften und Programme mit einem Klick.</p>
+    <p xml:lang="es">BoxStart lleva a una interfaz gráfica las guías de postinstalación de Marco's Box. Detecta Ubuntu o Fedora (y derivadas) e instala con un clic repositorios, códecs, controladores, fuentes y programas.</p>
+    <ul>
+      <li>Ready-made profiles: gaming, office, graphics and video, developer</li>
+      <li>Restore point with Timeshift before every operation</li>
+      <li>Export and import your choices to set up another PC the same way</li>
+      <li>NVIDIA drivers, firmware updates, zram, firewall and GNOME extensions</li>
+      <li>Light and dark theme following GNOME, five languages, self-updating</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">boxstart.desktop</launchable>
+  <url type="homepage">https://www.marcosbox.com/</url>
+  <url type="vcs-browser">https://github.com/marcogiannini/boxstart</url>
+  <url type="bugtracker">https://github.com/marcogiannini/boxstart/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/marcogiannini/boxstart/main/docs/screenshot-benvenuto.png</image>
+      <caption>Welcome screen</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/marcogiannini/boxstart/main/docs/screenshot-ubuntu.png</image>
+      <caption>Catalog on Ubuntu, dark theme</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/marcogiannini/boxstart/main/docs/screenshot-fedora.png</image>
+      <caption>Catalog on Fedora, light theme</caption>
+    </screenshot>
+  </screenshots>
+  <categories>
+    <category>System</category>
+    <category>Settings</category>
+    <category>PackageManager</category>
+  </categories>
+  <keywords>
+    <keyword>post-install</keyword>
+    <keyword>ubuntu</keyword>
+    <keyword>fedora</keyword>
+    <keyword>codecs</keyword>
+    <keyword>drivers</keyword>
+  </keywords>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="2.0.0" date="2026-12-17">
+      <description>
+        <p>Profiles, Timeshift restore points, export/import, NVIDIA drivers, firmware, zram, firewall, GNOME tools, Marco's Box news, system report and command line.</p>
+      </description>
+    </release>
+    <release version="1.6.0" date="2026-12-11"/>
+    <release version="1.5.0" date="2026-12-09"/>
+    <release version="1.4.0" date="2026-12-09"/>
+    <release version="1.0.0" date="2026-12-08"/>
+  </releases>
+</component>

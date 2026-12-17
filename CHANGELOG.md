@@ -1,0 +1,73 @@
+# Changelog
+
+Tutte le modifiche rilevanti di BoxStart. Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/)
+e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
+
+## [2.0.0] — 2026-12-17
+
+### Aggiunto
+- **Profili pronti**: «Gaming», «Ufficio», «Grafica e video» e «Sviluppatore» selezionano con un clic
+  un gruppo di voci, dalla schermata di benvenuto o dal pulsante «★ Profili».
+- **Punto di ripristino** con Timeshift prima di ogni operazione, se Timeshift è installato e configurato
+  (disattivabile dal menu ☰).
+- **Esporta e importa le scelte** in un file `.boxstart`, per preparare un altro PC allo stesso modo.
+- Nuova categoria **Driver e hardware**: driver NVIDIA, aggiornamento del firmware (fwupd), zram,
+  swappiness, profili energetici.
+- Nuova categoria **Sicurezza e backup**: firewall (ufw / firewalld) e Timeshift.
+- Nuova categoria **Desktop GNOME**: Extension Manager, GNOME Tweaks, icone AppIndicator e la guida per
+  personalizzare GNOME.
+- **Ultime da Marco's Box** nella schermata di benvenuto: gli ultimi articoli e puntate del podcast.
+- **Rapporto di sistema** da copiare e incollare quando si chiede aiuto (menu ☰ e barra di stato dopo
+  un errore).
+- **Riga di comando**: `--list`, `--install`, `--remove`, `--profile`, `--profiles`, `--import`,
+  `--report`, `--yes`, `--no-snapshot`.
+- **Metadati AppStream**: BoxStart compare con descrizione e screenshot nei negozi di applicazioni.
+
+### Modificato
+- La barra della vista principale è su due righe: titolo e ricerca sopra, azioni sotto.
+- Ogni passo di un'operazione riporta il proprio esito anche dopo un errore in un passo precedente.
+
+### Corretto
+- Chrome e Steam su Ubuntu: un download non riuscito ora viene segnalato come errore.
+
+## [1.6.0] — 2026-12-11
+### Aggiunto
+- Interfaccia in italiano, inglese, francese, tedesco e spagnolo (inglese per le altre lingue).
+- README in cinque lingue.
+
+## [1.5.0] — 2026-12-09
+### Aggiunto
+- Aggiornamento automatico di BoxStart (controllo all'avvio e «Aggiorna ora»).
+- Pacchetti con nome fisso scaricabili da `…/releases/latest/download/`.
+
+## [1.4.0] — 2026-12-09
+### Aggiunto
+- SketchCraft e BoxSentry, installati dal pacchetto ufficiale dell'ultima release su GitHub.
+
+## [1.3.0] — 2026-12-09
+### Modificato
+- Catalogo unificato: stesse voci su Ubuntu e Fedora, ognuna con i comandi della distribuzione.
+
+## [1.2.0] — 2026-12-09
+### Aggiunto
+- Supporto a Ubuntu 22.04, 24.04, 26.04, 26.10 e Fedora 44, 45.
+- Le 12 app di ArtCraft in Flatpak e i font Aptos di Microsoft.
+
+## [1.1.0] — 2026-12-08
+### Modificato
+- Nuova interfaccia in stile GNOME/libadwaita con tema chiaro/scuro automatico, schermata di benvenuto,
+  icone dei programmi e registro a scomparsa.
+
+## [1.0.0] — 2026-12-08
+### Aggiunto
+- Prima versione: guide post-installazione di Ubuntu e Fedora, riconoscimento della distribuzione,
+  pacchetti `.deb` e `.rpm`.
+
+[2.0.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.0.0
+[1.6.0]: https://github.com/marcogiannini/boxstart/releases/tag/v1.6.0
+[1.5.0]: https://github.com/marcogiannini/boxstart/releases/tag/v1.5.0
+[1.4.0]: https://github.com/marcogiannini/boxstart/releases/tag/v1.4.0
+[1.3.0]: https://github.com/marcogiannini/boxstart/releases/tag/v1.3.0
+[1.2.0]: https://github.com/marcogiannini/boxstart/releases/tag/v1.2.0
+[1.1.0]: https://github.com/marcogiannini/boxstart/releases/tag/v1.1.0
+[1.0.0]: https://github.com/marcogiannini/boxstart/releases/tag/v1.0.0
