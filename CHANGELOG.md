@@ -3,6 +3,29 @@
 Tutte le modifiche rilevanti di BoxStart. Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/)
 e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [2.1.0] — 2026-12-22
+
+### Aggiunto
+- **Catalogo aggiornato online**: all'avvio BoxStart scarica `catalog/catalog.json` dal repository e lo
+  applica sopra il catalogo interno, per correggere comandi, aggiungere programmi o nascondere voci senza
+  pubblicare una nuova versione. Copia salvata in `~/.cache/boxstart/`, disattivabile dal menu ☰.
+- **Test reali degli script** nel workflow «Test»: i pacchetti vengono installati in container Ubuntu 22.04,
+  24.04, 26.04 e Fedora 44, 45, dove una ventina di voci viene installata, verificata e rimossa. Gira a ogni
+  modifica e ogni settimana.
+- Riga di comando: `--check ID[,ID…]` (exit 0 se tutte installate) e `--offline`.
+
+### Modificato
+- **L'aggiornamento automatico verifica l'impronta SHA256** del pacchetto scaricato con `SHA256SUMS.txt`
+  della release e lo installa solo se coincide.
+- I download dalle release GitHub (SketchCraft, BoxSentry, ArtCraft) usano `GITHUB_TOKEN` se presente.
+
+### Corretto
+Trovati dai nuovi test reali:
+- Fedora 44 e successive: i font Caladea e Carlito risultavano sempre «non installati» perché Carlito ha
+  cambiato nome in `google-carlito-fonts`.
+- Fedora: i codec multimediali andavano in errore quando il gruppo «multimedia» non era già installato
+  (installazioni minimali e alcune derivate); ora viene installato.
+
 ## [2.0.0] — 2026-12-17
 
 ### Aggiunto
@@ -63,6 +86,7 @@ e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 - Prima versione: guide post-installazione di Ubuntu e Fedora, riconoscimento della distribuzione,
   pacchetti `.deb` e `.rpm`.
 
+[2.1.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.1.0
 [2.0.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.0.0
 [1.6.0]: https://github.com/marcogiannini/boxstart/releases/tag/v1.6.0
 [1.5.0]: https://github.com/marcogiannini/boxstart/releases/tag/v1.5.0

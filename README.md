@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/marcogiannini/boxstart/releases/latest"><img alt="Ultima versione" src="https://img.shields.io/github/v/release/marcogiannini/boxstart?label=versione&color=e8590c"></a>
+  <a href="https://github.com/marcogiannini/boxstart/actions/workflows/test.yml"><img alt="Test" src="https://github.com/marcogiannini/boxstart/actions/workflows/test.yml/badge.svg"></a>
   <img alt="Licenza MIT" src="https://img.shields.io/badge/licenza-MIT-blue">
   <img alt="Ubuntu 22.04–26.10" src="https://img.shields.io/badge/Ubuntu-22.04%20–%2026.10-e95420">
   <img alt="Fedora 44–45" src="https://img.shields.io/badge/Fedora-44%20–%2045-51a2da">
@@ -109,7 +110,9 @@ scegliendo il pacchetto giusto per la distribuzione e l'architettura.
 - Installazione di pacchetti `.deb` / `.rpm` scaricati a mano (Vivaldi, Edge, Opera GX…).
 - Interfaccia in italiano, inglese, francese, tedesco e spagnolo, scelta in base alla lingua di sistema
   (inglese per tutte le altre lingue).
-- Aggiornamento automatico: avvisa quando esce una nuova versione e la installa con un clic.
+- Aggiornamento automatico: avvisa quando esce una nuova versione e la installa con un clic, dopo averne
+  controllato l'impronta SHA256.
+- **Catalogo aggiornato online**: correzioni e programmi nuovi arrivano senza aspettare una nuova versione.
 - Se consulti la guida di un'altra distribuzione, l'installazione viene disattivata per sicurezza.
 
 <p align="center">
@@ -142,7 +145,18 @@ Ogni release contiene anche i file con il numero di versione nel nome, per chi v
 All'avvio BoxStart controlla se è uscita una nuova versione (si può disattivare dal menu ☰ → «Controlla
 all'avvio», e controllare a mano con «Controlla aggiornamenti»). Se l'hai installato da `.deb` o `.rpm`,
 «Aggiorna ora» scarica e installa il nuovo pacchetto con il gestore pacchetti del sistema; poi basta
-riavviare BoxStart. La versione portabile apre invece la pagina di download.
+riavviare BoxStart. Prima di installarlo, BoxStart confronta l'impronta SHA256 del pacchetto scaricato con
+quella pubblicata nella release (`SHA256SUMS.txt`): se non coincidono l'aggiornamento viene annullato.
+La versione portabile apre invece la pagina di download.
+
+### Catalogo aggiornato online
+L'elenco dei programmi può cambiare anche tra una versione e l'altra. All'avvio BoxStart scarica in
+background [`catalog/catalog.json`](catalog/catalog.json) da questo repository, lo salva in
+`~/.cache/boxstart/` e lo applica sopra il catalogo interno: un comando da correggere, un programma nuovo o
+una voce da togliere arrivano a tutti al primo avvio, senza pubblicare una release. Se il file non è
+raggiungibile si usa l'ultima copia salvata o il catalogo interno; le voci con script non validi vengono
+scartate. Si può disattivare dal menu ☰ → «Catalogo aggiornato online». Il formato è spiegato in
+[`catalog/README.md`](catalog/README.md).
 
 ### Riga di comando
 BoxStart si usa anche dal terminale, per esempio negli script o per preparare più computer:
@@ -152,10 +166,12 @@ boxstart --install codecs,vlc,steam   # installa una o più voci
 boxstart --profile gaming --yes       # installa un profilo senza chiedere conferma
 boxstart --import scelte.boxstart     # installa le voci salvate da un altro PC
 boxstart --remove steam               # rimuove una voce
+boxstart --check vlc,steam            # exit 0 se sono tutte installate (utile negli script)
 boxstart --report                     # rapporto di sistema da condividere
 boxstart --help                       # tutte le opzioni
 ```
-Le voci già installate vengono saltate e la password viene chiesta una sola volta.
+Le voci già installate vengono saltate e la password viene chiesta una sola volta. Con `--offline` non
+viene scaricato il catalogo aggiornato.
 
 ### Compilare da sorgente
 Serve Rust 1.85 o successivo ([rustup.rs](https://rustup.rs)).
@@ -163,7 +179,7 @@ Serve Rust 1.85 o successivo ([rustup.rs](https://rustup.rs)).
 git clone https://github.com/marcogiannini/boxstart
 cd boxstart
 cargo build --release          # binario in target/release/boxstart
-cargo test                     # controlla catalogo, traduzioni e sintassi di tutti gli script
+cargo test                     # controlla catalogo, catalogo online, traduzioni, sintassi degli script e SHA256
 
 cargo install cargo-deb cargo-generate-rpm
 cargo deb                      # pacchetto .deb in target/debian/
@@ -180,8 +196,19 @@ cargo generate-rpm             # pacchetto .rpm in target/generate-rpm/
 | `src/icons.rs` | ricerca delle icone dei programmi nel sistema |
 | `src/update.rs` | controllo e installazione degli aggiornamenti di BoxStart |
 | `src/extras.rs` | novità dal blog (RSS), rapporto di sistema, file di esportazione delle scelte |
+| `src/remote.rs` | catalogo aggiornato online: download, cache e sovrapposizione al catalogo interno |
 | `src/cli.rs` | riga di comando |
 | `src/main.rs` | interfaccia grafica |
+| `catalog/catalog.json` | il catalogo online, modificabile senza pubblicare una nuova versione |
+| `ci/test-scripts.sh` | prova reale degli script, usata dal workflow «Test» |
+
+### Test automatici
+A ogni modifica e ogni lunedì il workflow [«Test»](https://github.com/marcogiannini/boxstart/actions/workflows/test.yml)
+compila i pacchetti, li installa in container **Ubuntu 22.04, 24.04 e 26.04** e **Fedora 44 e 45** e lì
+installa davvero una ventina di voci (repository, codec, font, Chrome, Brave, SketchCraft, BoxSentry…),
+controlla che risultino installate, ne rimuove alcune e controlla che siano sparite. Così un link che cambia
+o un pacchetto che sparisce dai repository si scopre prima che succeda sul PC di qualcuno. Le voci che
+richiedono snap, systemd o hardware vero (driver NVIDIA, firmware, firewall) restano coperte dai soli test di sintassi.
 
 Per provare l'interfaccia simulando un'altra distro o lingua:
 `BOXSTART_OS_RELEASE=/percorso/os-release BOXSTART_LANG=de cargo run` (lingue: `it`, `en`, `fr`, `de`, `es`).
@@ -224,7 +251,11 @@ Mint, Zorin OS and Pop!_OS); Fedora 44 and 45 (and derivatives). Older releases 
 - GNOME/libadwaita look with a light/dark theme that follows GNOME, real program icons, per-category progress.
 - Batch installation with a single password prompt (pkexec), progress bar, collapsible log and desktop
   notifications; «Show commands» displays exactly what will run.
-- Self-updating: it checks for a new release at startup and installs it with one click.
+- Self-updating: it checks for a new release at startup and installs it with one click, after verifying
+  its SHA256 checksum.
+- Online-updated catalog: fixes and new programs arrive without waiting for a new release
+  ([format](catalog/README.md)).
+- Every change, and every week, the scripts are really run in Ubuntu and Fedora containers on GitHub Actions.
 - Interface in English, Italian, French, German and Spanish, chosen from the system language
   (English for every other language).
 
@@ -265,7 +296,8 @@ Linux Mint, Zorin OS, Pop!_OS) ; Fedora 44 et 45 (et dérivées).
   un seul mot de passe, journal et notifications.
 - Profils prêts à l'emploi, point de restauration Timeshift avant chaque opération, export/import des choix,
   pilotes NVIDIA, micrologiciel, pare-feu, outils GNOME et ligne de commande (`boxstart --help`).
-- Mise à jour automatique de BoxStart en un clic.
+- Mise à jour automatique de BoxStart en un clic, avec vérification SHA256 du paquet.
+- Catalogue mis à jour en ligne : corrections et nouveaux programmes sans attendre une nouvelle version.
 - Interface en français, anglais, italien, allemand et espagnol selon la langue du système (anglais par défaut).
 
 **Installation**
@@ -300,7 +332,8 @@ Zorin OS, Pop!_OS); Fedora 44 und 45 (und Ableger).
   Installation mit nur einer Passwortabfrage, Protokoll und Benachrichtigungen.
 - Fertige Profile, Timeshift-Wiederherstellungspunkt vor jedem Vorgang, Export/Import der Auswahl,
   NVIDIA-Treiber, Firmware, Firewall, GNOME-Werkzeuge und Kommandozeile (`boxstart --help`).
-- Automatische Aktualisierung von BoxStart mit einem Klick.
+- Automatische Aktualisierung von BoxStart mit einem Klick, mit SHA256-Prüfung des Pakets.
+- Online aktualisierter Katalog: Korrekturen und neue Programme ohne neue Version.
 - Oberfläche auf Deutsch, Englisch, Italienisch, Französisch und Spanisch je nach Systemsprache
   (sonst Englisch).
 
@@ -337,7 +370,8 @@ Zorin OS, Pop!_OS); Fedora 44 y 45 (y derivadas).
 - Perfiles ya preparados, punto de restauración de Timeshift antes de cada operación, exportar/importar
   elecciones, controladores NVIDIA, firmware, cortafuegos, herramientas de GNOME y línea de comandos
   (`boxstart --help`).
-- Actualización automática de BoxStart con un clic.
+- Actualización automática de BoxStart con un clic, con comprobación SHA256 del paquete.
+- Catálogo actualizado en línea: correcciones y programas nuevos sin esperar una nueva versión.
 - Interfaz en español, inglés, italiano, francés y alemán según el idioma del sistema (inglés por defecto).
 
 **Instalación**

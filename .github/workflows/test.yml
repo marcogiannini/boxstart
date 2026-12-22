@@ -21,7 +21,7 @@ jobs:
     name: Compilazione e test unitari
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Strumenti di pacchettizzazione
@@ -36,7 +36,7 @@ jobs:
           mkdir -p pkg
           cp target/debian/*.deb pkg/boxstart.deb
           cp target/generate-rpm/*.rpm pkg/boxstart.rpm
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: pacchetti
           path: pkg/
@@ -70,8 +70,8 @@ jobs:
       FEDORA_CHECK: "repos,codecs,archives,fonts,aptos,curl,java,libfuse2,chrome,brave,lobase,amule,brasero,calibre,gimp,inkscape,vlc,obs,vscode,pkgmanager,buildtools,sketchcraft,boxsentry,timeshift,tweaks,flatpak"
       FEDORA_REMOVE: "chrome,brave,aptos,vscode,vlc,gimp,sketchcraft,boxsentry"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
         with:
           name: pacchetti
           path: pkg
@@ -83,7 +83,10 @@ jobs:
           apt-get install -y --no-install-recommends ca-certificates ./pkg/boxstart.deb
       - name: Installa BoxStart (.rpm)
         if: matrix.family == 'fedora'
-        run: dnf install -y ./pkg/boxstart.rpm
+        run: |
+          # nei container della CI: scarta i mirror lenti invece di aspettarli per ore
+          printf '%s\n' 'max_parallel_downloads=10' 'fastestmirror=True' 'minrate=200k' 'timeout=30' 'retries=10' >> /etc/dnf/dnf.conf
+          dnf install -y ./pkg/boxstart.rpm
       - name: Prova gli script (Ubuntu)
         if: matrix.family == 'ubuntu'
         run: bash ci/test-scripts.sh "$UBUNTU_INSTALL" "$UBUNTU_CHECK" "$UBUNTU_REMOVE"

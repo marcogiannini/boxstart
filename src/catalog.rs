@@ -579,7 +579,8 @@ pub const CATALOG: &[Entry] = &[
             Check::Pkg(&["ffmpeg"]),
             need_rpmfusion!(
                 "dnf swap -y ffmpeg-free ffmpeg --allowerasing && ",
-                "dnf update -y @multimedia --setopt=install_weak_deps=False --exclude=PackageKit-gstreamer-plugin"
+                "{ dnf update -y @multimedia --setopt=install_weak_deps=False --exclude=PackageKit-gstreamer-plugin || ",
+                "dnf install -y @multimedia --setopt=install_weak_deps=False --exclude=PackageKit-gstreamer-plugin; }"
             ),
             "dnf swap -y ffmpeg ffmpeg-free --allowerasing"
         ),
@@ -774,7 +775,13 @@ pub const CATALOG: &[Entry] = &[
         confirm: "",
         tip: "",
         ubuntu: apt_pkg!("fonts-crosextra-caladea", "fonts-crosextra-carlito"),
-        fedora: dnf_pkg!("google-crosextra-caladea-fonts", "google-crosextra-carlito-fonts"),
+        // da Fedora 44 Carlito si chiama google-carlito-fonts (fornisce ancora il vecchio nome)
+        fedora: cmds!(
+            Kind::Dnf,
+            Check::Shell("rpm -q --whatprovides google-crosextra-caladea-fonts google-crosextra-carlito-fonts >/dev/null 2>&1"),
+            "dnf install -y google-crosextra-caladea-fonts google-crosextra-carlito-fonts",
+            dnf_rm!("google-crosextra-caladea-fonts", "google-crosextra-carlito-fonts", "google-carlito-fonts")
+        ),
     },
     Entry {
         id: "aptos",
