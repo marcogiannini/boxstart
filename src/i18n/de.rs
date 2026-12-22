@@ -4,6 +4,12 @@ use super::ItemText;
 
 pub fn ui(en: &str) -> Option<&'static str> {
     Some(match en {
+        "Online catalog" => "Online-Katalog",
+        "Catalog updated with the latest from Marco's Box." => "Katalog mit den Neuheiten von Marco's Box aktualisiert.",
+        "Online-updated catalog" => "Online aktualisierter Katalog",
+        "Downloads from the BoxStart repository the fixes and programs added after this version." => "Lädt aus dem BoxStart-Repository die Korrekturen und Programme herunter, die nach dieser Version hinzugekommen sind.",
+        "Checking package integrity (SHA256)…" => "Integrität des Pakets wird geprüft (SHA256)…",
+        "The downloaded package does not match the published one: update cancelled." => "Das heruntergeladene Paket stimmt nicht mit dem veröffentlichten überein: Aktualisierung abgebrochen.",
         "WEBSITE" => "WEBSEITE",
         "GUIDE" => "ANLEITUNG",
         "SYSTEM" => "SYSTEM",

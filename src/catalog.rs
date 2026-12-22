@@ -144,7 +144,35 @@ pub struct Guide {
     pub recommended: &'static [&'static str],
 }
 
-static RESOLVED: [std::sync::OnceLock<Vec<Item>>; 2] = [std::sync::OnceLock::new(), std::sync::OnceLock::new()];
+use std::sync::RwLock;
+
+/// Catalogo in uso: quello interno, eventualmente modificato dal catalogo online.
+static ENTRIES: RwLock<Option<&'static [Entry]>> = RwLock::new(None);
+static RESOLVED: [RwLock<Option<&'static [Item]>>; 2] = [RwLock::new(None), RwLock::new(None)];
+
+fn entries() -> &'static [Entry] {
+    ENTRIES.read().unwrap().unwrap_or(CATALOG)
+}
+
+/// Applica (o toglie, con `None`) il catalogo online. Restituisce gli avvisi sulle voci scartate.
+pub fn set_overlay(o: Option<&crate::remote::Overlay>) -> Vec<String> {
+    let (list, warn) = match o {
+        Some(o) => o.apply(CATALOG),
+        None => (CATALOG.to_vec(), Vec::new()),
+    };
+    *ENTRIES.write().unwrap() = Some(Box::leak(list.into_boxed_slice()));
+    for r in &RESOLVED {
+        *r.write().unwrap() = None;
+    }
+    crate::remote::set_texts(o);
+    warn
+}
+
+/// Legge e applica il testo di un catalogo online. Errore = resta il catalogo attuale.
+pub fn load_overlay(text: &str) -> Result<Vec<String>, String> {
+    let o = crate::remote::Overlay::parse(text)?;
+    Ok(set_overlay(Some(&o)))
+}
 
 impl Guide {
     /// Tutti gli elementi disponibili per questa distribuzione.
@@ -153,8 +181,17 @@ impl Guide {
             Family::Ubuntu => 0,
             Family::Fedora => 1,
         };
-        let fam = self.family;
-        RESOLVED[idx].get_or_init(|| CATALOG.iter().filter_map(|e| e.resolve(fam)).collect()).iter()
+        let cached = *RESOLVED[idx].read().unwrap();
+        let list = match cached {
+            Some(l) => l,
+            None => {
+                let fam = self.family;
+                let l: &'static [Item] = Box::leak(entries().iter().filter_map(|e| e.resolve(fam)).collect::<Vec<_>>().into_boxed_slice());
+                *RESOLVED[idx].write().unwrap() = Some(l);
+                l
+            }
+        };
+        list.iter()
     }
 
     /// Elementi ordinati come le categorie (ordine di visualizzazione e di installazione).
@@ -308,7 +345,7 @@ macro_rules! gh_release {
     (deb, $repo:literal) => {
         apt!(
             "A=$(dpkg --print-architecture); REPO=", $repo, "; ",
-            "get() { if command -v curl >/dev/null 2>&1; then curl -fsSL -H 'Accept: application/vnd.github+json' \"$1\"; else wget -qO- \"$1\"; fi; }; ",
+            "get() { if command -v curl >/dev/null 2>&1; then curl -fsSL -H 'Accept: application/vnd.github+json' ${GITHUB_TOKEN:+-H \"Authorization: Bearer $GITHUB_TOKEN\"} \"$1\"; else wget -qO- \"$1\"; fi; }; ",
             "URL=$( { get \"https://api.github.com/repos/$REPO/releases/latest\"; get \"https://api.github.com/repos/$REPO/releases?per_page=10\"; } 2>/dev/null ",
             "| grep -oE '\"browser_download_url\": *\"[^\"]+_'\"$A\"'\\.deb\"' | grep -v dbgsym | head -n1 | sed -E 's/.*\"(https[^\"]+)\"$/\\1/' ); ",
             "[ -n \"$URL\" ] || { echo \"✖ Nessun pacchetto .deb per $A su github.com/$REPO\"; exit 1; }; ",
@@ -320,7 +357,7 @@ macro_rules! gh_release {
     (rpm, $repo:literal) => {
         concat!(
             "A=$(uname -m); REPO=", $repo, "; ",
-            "get() { if command -v curl >/dev/null 2>&1; then curl -fsSL -H 'Accept: application/vnd.github+json' \"$1\"; else wget -qO- \"$1\"; fi; }; ",
+            "get() { if command -v curl >/dev/null 2>&1; then curl -fsSL -H 'Accept: application/vnd.github+json' ${GITHUB_TOKEN:+-H \"Authorization: Bearer $GITHUB_TOKEN\"} \"$1\"; else wget -qO- \"$1\"; fi; }; ",
             "URL=$( { get \"https://api.github.com/repos/$REPO/releases/latest\"; get \"https://api.github.com/repos/$REPO/releases?per_page=10\"; } 2>/dev/null ",
             "| grep -oE '\"browser_download_url\": *\"[^\"]+\\.'\"$A\"'\\.rpm\"' | grep -v debug | head -n1 | sed -E 's/.*\"(https[^\"]+)\"$/\\1/' ); ",
             "[ -n \"$URL\" ] || { echo \"✖ Nessun pacchetto .rpm per $A su github.com/$REPO\"; exit 1; }; ",
@@ -400,7 +437,7 @@ macro_rules! artcraft {
             Check::Shell(concat!("flatpak info ai.storyteller.", $app, " >/dev/null 2>&1")),
             with_flathub!(
                 "ARCH=$(uname -m); REPO=", $repo, "; ",
-                "get() { if command -v curl >/dev/null 2>&1; then curl -fsSL -H 'Accept: application/vnd.github+json' \"$1\"; else wget -qO- \"$1\"; fi; }; ",
+                "get() { if command -v curl >/dev/null 2>&1; then curl -fsSL -H 'Accept: application/vnd.github+json' ${GITHUB_TOKEN:+-H \"Authorization: Bearer $GITHUB_TOKEN\"} \"$1\"; else wget -qO- \"$1\"; fi; }; ",
                 "API=https://api.github.com/repos/storytold/$REPO/releases; ",
                 "URL=$( { get \"$API/latest\"; get \"$API?per_page=20\"; } 2>/dev/null | grep -oE '\"browser_download_url\": *\"[^\"]+-linux-'\"$ARCH\"'\\.flatpak\"' | grep -v nightly | head -n1 | sed -E 's/.*\"(https[^\"]+)\"$/\\1/' ); ",
                 "[ -n \"$URL\" ] || { echo \"✖ Nessun pacchetto Flatpak per $ARCH su github.com/storytold/$REPO\"; exit 1; }; ",

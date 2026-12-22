@@ -104,20 +104,33 @@ pub fn check(current: &str) -> Option<Available> {
 }
 
 /// Script (eseguito come root) che installa l'ultima versione con il gestore pacchetti giusto.
+/// Il pacchetto viene installato solo se il suo SHA256 corrisponde a quello pubblicato nella release.
 pub fn install_script(kind: InstallKind) -> Option<String> {
-    let get = "if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar -o \"$F\" \"$URL\"; else wget -nv -O \"$F\" \"$URL\"; fi || exit 1; ";
-    match kind {
-        InstallKind::Deb => Some(format!(
-            "export DEBIAN_FRONTEND=noninteractive; T=$(mktemp -d); chmod 755 \"$T\"; trap 'rm -rf \"$T\"' EXIT; \
-             URL={DOWNLOAD}/boxstart_$(dpkg --print-architecture).deb; F=\"$T/boxstart.deb\"; echo \"Download: $URL\"; {get}\
-             chmod 644 \"$F\"; apt-get install -y \"$F\""
-        )),
-        InstallKind::Rpm => Some(format!(
-            "T=$(mktemp -d); trap 'rm -rf \"$T\"' EXIT; URL={DOWNLOAD}/boxstart.$(uname -m).rpm; F=\"$T/boxstart.rpm\"; \
-             echo \"Download: $URL\"; {get}dnf install -y \"$F\""
-        )),
-        InstallKind::Portable => None,
-    }
+    let dl = "dl() { if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar -o \"$2\" \"$1\"; else wget -nv -O \"$2\" \"$1\"; fi; }; ";
+    let verify = format!(
+        "echo \"{checking}\"; dl {DOWNLOAD}/SHA256SUMS.txt \"$T/SHA256SUMS.txt\" || exit 1; \
+         EXP=$(awk -v n=\"$N\" '$2==n || $2==\"*\"n {{print $1}}' \"$T/SHA256SUMS.txt\" | head -n1); \
+         GOT=$(sha256sum \"$F\" | cut -d' ' -f1); \
+         if [ -z \"$EXP\" ] || [ \"$EXP\" != \"$GOT\" ]; then echo \"✖ {bad}\"; echo \"  atteso/expected: ${{EXP:-?}}\"; echo \"  trovato/found:   $GOT\"; exit 1; fi; \
+         echo \"✔ SHA256 $GOT\"; ",
+        checking = tr!("Verifica dell'integrità del pacchetto (SHA256)…", "Checking package integrity (SHA256)…"),
+        bad = tr!(
+            "Il pacchetto scaricato non corrisponde a quello pubblicato: aggiornamento annullato.",
+            "The downloaded package does not match the published one: update cancelled."
+        ),
+    );
+    let (name, install) = match kind {
+        InstallKind::Deb => (
+            "N=boxstart_$(dpkg --print-architecture).deb",
+            "export DEBIAN_FRONTEND=noninteractive; chmod 644 \"$F\"; apt-get install -y \"$F\"",
+        ),
+        InstallKind::Rpm => ("N=boxstart.$(uname -m).rpm", "dnf install -y \"$F\""),
+        InstallKind::Portable => return None,
+    };
+    Some(format!(
+        "{dl}T=$(mktemp -d); chmod 755 \"$T\"; trap 'rm -rf \"$T\"' EXIT; {name}; F=\"$T/$N\"; \
+         echo \"Download: {DOWNLOAD}/$N\"; dl \"{DOWNLOAD}/$N\" \"$F\" || exit 1; {verify}{install}"
+    ))
 }
 
 /// Riavvia BoxStart con il nuovo binario.
@@ -146,6 +159,29 @@ mod tests {
     fn legge_il_tag() {
         let j = "{\n  \"url\": \"x\",\n  \"tag_name\": \"v1.5.0\",\n  \"name\": \"BoxStart v1.5.0\"\n}";
         assert_eq!(json_string(j, "tag_name").as_deref(), Some("v1.5.0"));
+    }
+
+    /// Simula un aggiornamento con file locali: il pacchetto giusto passa, quello alterato no.
+    #[test]
+    fn verifica_sha256() {
+        let dir = std::env::temp_dir().join(format!("boxstart-sha-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("boxstart.x86_64.rpm"), b"pacchetto").unwrap();
+        let sum = Command::new("sha256sum").arg("boxstart.x86_64.rpm").current_dir(&dir).output().unwrap();
+        std::fs::write(dir.join("SHA256SUMS.txt"), &sum.stdout).unwrap();
+        let base = install_script(InstallKind::Rpm)
+            .unwrap()
+            .replace(DOWNLOAD, &format!("file://{}", dir.display()))
+            .replace("N=boxstart.$(uname -m).rpm", "N=boxstart.x86_64.rpm")
+            .replace("dnf install -y \"$F\"", "echo INSTALLATO");
+        let run = || Command::new("bash").args(["-c", &base]).output().unwrap();
+        let ok = run();
+        assert!(ok.status.success() && String::from_utf8_lossy(&ok.stdout).contains("INSTALLATO"), "{ok:?}");
+        std::fs::write(dir.join("boxstart.x86_64.rpm"), b"manomesso").unwrap();
+        let bad = run();
+        assert!(!bad.status.success() && !String::from_utf8_lossy(&bad.stdout).contains("INSTALLATO"), "{bad:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 [package]
 name = "boxstart"
-version = "2.0.0"
+version = "2.1.0"
 edition = "2024"
 description = "La post-installazione di Linux in un clic, secondo le guide di Marco's Box."
 authors = ["Marco Giannini - Marco's Box"]
@@ -12,6 +12,8 @@ keywords = ["ubuntu", "fedora", "post-install", "gui", "marcosbox"]
 
 [dependencies]
 ab_glyph = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 resvg = { version = "0.45", default-features = false }

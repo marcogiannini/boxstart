@@ -10,6 +10,7 @@ mod catalog;
 mod cli;
 mod extras;
 mod icons;
+mod remote;
 mod runner;
 mod theme;
 mod update;
@@ -42,6 +43,12 @@ fn texture(ctx: &egui::Context, name: &str, bytes: &[u8]) -> Option<(TextureHand
 
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // catalogo online salvato all'ultimo avvio: subito disponibile, poi si aggiorna in background
+    if Settings::load().online_catalog {
+        if let Some(t) = remote::load_cached() {
+            let _ = catalog::load_overlay(&t);
+        }
+    }
     if let Some(code) = cli::run(&args, VERSION) {
         std::process::exit(code);
     }
@@ -107,6 +114,8 @@ struct App {
     posts: Arc<Mutex<Option<Vec<extras::Post>>>>,
     /// Messaggio temporaneo mostrato nella barra di stato.
     notice: Option<(String, f64)>,
+    /// Nuovo catalogo scaricato in background, da applicare.
+    catalog_new: Arc<Mutex<Option<String>>>,
 }
 
 impl App {
@@ -170,7 +179,11 @@ impl App {
             install_kind: update::install_kind(),
             posts: Arc::new(Mutex::new(None)),
             notice: None,
+            catalog_new: Arc::new(Mutex::new(None)),
         };
+        if app.settings.online_catalog {
+            app.fetch_catalog(ctx);
+        }
         {
             let posts = app.posts.clone();
             let c = ctx.clone();
@@ -208,6 +221,37 @@ impl App {
             }
         }
         app
+    }
+
+    /// Scarica in background il catalogo aggiornato.
+    fn fetch_catalog(&self, ctx: &egui::Context) {
+        let slot = self.catalog_new.clone();
+        let c = ctx.clone();
+        std::thread::spawn(move || {
+            if let Some(t) = remote::refresh() {
+                *slot.lock().unwrap() = Some(t);
+                c.request_repaint();
+            }
+        });
+    }
+
+    /// Applica il catalogo scaricato (mai durante un'installazione).
+    fn apply_catalog(&mut self, ctx: &egui::Context, busy: bool) {
+        if busy || !self.settings.online_catalog {
+            return;
+        }
+        let Some(text) = self.catalog_new.lock().unwrap().take() else { return };
+        match catalog::load_overlay(&text) {
+            Ok(warn) => {
+                for w in warn {
+                    self.job.lock().unwrap().log.push(format!("⚠ {}: {w}", tr!("Catalogo online", "Online catalog")));
+                }
+                self.welcome_sel = None;
+                self.refresh(ctx);
+                self.flash(tr!("Catalogo aggiornato con le ultime novità di Marco's Box.", "Catalog updated with the latest from Marco's Box.").to_string());
+            }
+            Err(e) => self.job.lock().unwrap().log.push(format!("⚠ {}: {e}", tr!("Catalogo online", "Online catalog"))),
+        }
     }
 
     /// Controlla in background se è uscita una nuova versione di BoxStart.
@@ -706,6 +750,9 @@ impl App {
                     }
                     if ui.add_enabled(!busy, egui::Button::new(tr!("⟳ Ricontrolla lo stato", "⟳ Recheck status"))).clicked() {
                         self.refresh(&ctx);
+                        if self.settings.online_catalog {
+                            self.fetch_catalog(&ctx);
+                        }
                         ui.close_menu();
                     }
                     ui.checkbox(&mut self.show_commands, tr!("Mostra i comandi", "Show commands"));
@@ -737,6 +784,26 @@ impl App {
                     }
                     if ui.checkbox(&mut self.settings.check_updates, tr!("Controlla all'avvio", "Check at startup")).changed() {
                         self.settings.save();
+                    }
+                    if ui
+                        .add_enabled(!busy, egui::Checkbox::new(&mut self.settings.online_catalog, tr!("Catalogo aggiornato online", "Online-updated catalog")))
+                        .on_hover_text(tr!(
+                            "Scarica dal repository di BoxStart le correzioni e i programmi aggiunti dopo questa versione.",
+                            "Downloads from the BoxStart repository the fixes and programs added after this version."
+                        ))
+                        .changed()
+                    {
+                        self.settings.save();
+                        if self.settings.online_catalog {
+                            if let Some(t) = remote::load_cached() {
+                                let _ = catalog::load_overlay(&t);
+                            }
+                            self.fetch_catalog(&ctx);
+                        } else {
+                            catalog::set_overlay(None);
+                        }
+                        self.welcome_sel = None;
+                        self.refresh(&ctx);
                     }
                     ui.separator();
                     ui.label(RichText::new(tr!("Aspetto", "Appearance")).size(12.0).color(self.pal.muted));
@@ -1627,6 +1694,7 @@ impl eframe::App for App {
 
         let pal = self.pal;
         let busy = self.job.lock().unwrap().running;
+        self.apply_catalog(ctx, busy);
         let mut actions: Vec<Action> = Vec::new();
 
         egui::TopBottomPanel::top("header")

@@ -263,11 +263,13 @@ pub struct Settings {
     pub check_updates: bool,
     /// Crea un punto di ripristino Timeshift prima di ogni operazione.
     pub snapshot: bool,
+    /// Usa il catalogo aggiornato online (catalog/catalog.json del repository).
+    pub online_catalog: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: ThemeMode::Auto, show_welcome: true, check_updates: true, snapshot: true }
+        Self { theme: ThemeMode::Auto, show_welcome: true, check_updates: true, snapshot: true, online_catalog: true }
     }
 }
 
@@ -289,6 +291,7 @@ impl Settings {
                         "show_welcome" => s.show_welcome = v.trim() != "false",
                         "check_updates" => s.check_updates = v.trim() != "false",
                         "snapshot" => s.snapshot = v.trim() != "false",
+                        "online_catalog" => s.online_catalog = v.trim() != "false",
                         _ => {}
                     }
                 }
@@ -305,11 +308,12 @@ impl Settings {
             let _ = std::fs::write(
                 p,
                 format!(
-                    "theme={}\nshow_welcome={}\ncheck_updates={}\nsnapshot={}\n",
+                    "theme={}\nshow_welcome={}\ncheck_updates={}\nsnapshot={}\nonline_catalog={}\n",
                     self.theme.as_str(),
                     self.show_welcome,
                     self.check_updates,
-                    self.snapshot
+                    self.snapshot,
+                    self.online_catalog
                 ),
             );
         }

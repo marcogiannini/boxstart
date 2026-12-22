@@ -1,0 +1,92 @@
+name: Test
+
+# Compila BoxStart, installa il pacchetto .deb/.rpm in container Ubuntu e Fedora
+# e prova davvero gli script: installa, verifica e rimuove i programmi.
+# Gira a ogni modifica e ogni settimana, per accorgersi subito se un link
+# o un pacchetto esterno smette di funzionare.
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "catalog/**", "ci/**", "Cargo.toml", "Cargo.lock", ".github/workflows/test.yml"]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compilazione e test unitari
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Strumenti di pacchettizzazione
+        run: cargo install cargo-deb cargo-generate-rpm --locked
+      - name: Test unitari
+        run: cargo test --release
+      - name: Pacchetti
+        run: |
+          cargo build --release
+          cargo deb --no-build
+          cargo generate-rpm
+          mkdir -p pkg
+          cp target/debian/*.deb pkg/boxstart.deb
+          cp target/generate-rpm/*.rpm pkg/boxstart.rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacchetti
+          path: pkg/
+          retention-days: 7
+
+  scripts:
+    name: Script su ${{ matrix.image }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:22.04", family: ubuntu }
+          - { image: "ubuntu:24.04", family: ubuntu }
+          - { image: "ubuntu:26.04", family: ubuntu }
+          - { image: "fedora:44", family: fedora }
+          - { image: "fedora:45", family: fedora }
+    container:
+      image: ${{ matrix.image }}
+    env:
+      # il catalogo online del commit in prova, al posto di quello pubblicato
+      BOXSTART_CATALOG_FILE: ${{ github.workspace }}/catalog/catalog.json
+      # evita i limiti dell'API di GitHub per i download dalle release
+      GITHUB_TOKEN: ${{ github.token }}
+      UBUNTU_INSTALL: "update,repos,codecs,archives,fonts,aptos,curl,java,libfuse2,chrome,brave,lobase,amule,brasero,calibre,obs,pkgmanager,buildtools,sketchcraft,boxsentry,timeshift,tweaks,flatpak,cleanup"
+      UBUNTU_CHECK: "repos,codecs,archives,fonts,aptos,curl,java,libfuse2,chrome,brave,lobase,amule,brasero,calibre,obs,pkgmanager,buildtools,sketchcraft,boxsentry,timeshift,tweaks,flatpak"
+      UBUNTU_REMOVE: "chrome,brave,aptos,calibre,obs,sketchcraft,boxsentry"
+      FEDORA_INSTALL: "update,repos,codecs,archives,fonts,aptos,curl,java,libfuse2,chrome,brave,lobase,amule,brasero,calibre,gimp,inkscape,vlc,obs,vscode,pkgmanager,buildtools,sketchcraft,boxsentry,timeshift,tweaks,flatpak,cleanup"
+      FEDORA_CHECK: "repos,codecs,archives,fonts,aptos,curl,java,libfuse2,chrome,brave,lobase,amule,brasero,calibre,gimp,inkscape,vlc,obs,vscode,pkgmanager,buildtools,sketchcraft,boxsentry,timeshift,tweaks,flatpak"
+      FEDORA_REMOVE: "chrome,brave,aptos,vscode,vlc,gimp,sketchcraft,boxsentry"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pacchetti
+          path: pkg
+      - name: Installa BoxStart (.deb)
+        if: matrix.family == 'ubuntu'
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates ./pkg/boxstart.deb
+      - name: Installa BoxStart (.rpm)
+        if: matrix.family == 'fedora'
+        run: dnf install -y ./pkg/boxstart.rpm
+      - name: Prova gli script (Ubuntu)
+        if: matrix.family == 'ubuntu'
+        run: bash ci/test-scripts.sh "$UBUNTU_INSTALL" "$UBUNTU_CHECK" "$UBUNTU_REMOVE"
+      - name: Prova gli script (Fedora)
+        if: matrix.family == 'fedora'
+        run: bash ci/test-scripts.sh "$FEDORA_INSTALL" "$FEDORA_CHECK" "$FEDORA_REMOVE"

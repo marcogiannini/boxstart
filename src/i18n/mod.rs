@@ -169,17 +169,37 @@ fn item_text(it: &Item) -> Option<ItemText> {
     }
 }
 
+fn lang_code() -> &'static str {
+    match lang() {
+        Lang::It => "it",
+        Lang::En => "en",
+        Lang::Fr => "fr",
+        Lang::De => "de",
+        Lang::Es => "es",
+    }
+}
+
+/// Testo dal catalogo online (le voci in italiano sono già nei campi dell'elemento).
+fn remote(it: &Item, f: crate::remote::Field) -> Option<&'static str> {
+    match lang() {
+        Lang::It => None,
+        _ => crate::remote::text(it.id, lang_code(), f),
+    }
+}
+
 pub fn name(it: &Item) -> &'static str {
-    item_text(it).map(|t| t.0).unwrap_or(it.name)
+    remote(it, crate::remote::Field::Name).or_else(|| item_text(it).map(|t| t.0)).unwrap_or(it.name)
 }
 pub fn description(it: &Item) -> &'static str {
-    item_text(it).map(|t| t.1).unwrap_or(it.description)
+    remote(it, crate::remote::Field::Description).or_else(|| item_text(it).map(|t| t.1)).unwrap_or(it.description)
 }
 pub fn tip(it: &Item) -> &'static str {
-    item_text(it).map(|t| t.2).unwrap_or(it.tip)
+    remote(it, crate::remote::Field::Tip).or_else(|| item_text(it).map(|t| t.2)).unwrap_or(it.tip)
 }
 pub fn confirm(it: &Item) -> &'static str {
-    item_text(it).map(|t| t.3).filter(|s| !s.is_empty()).unwrap_or(it.confirm)
+    remote(it, crate::remote::Field::Confirm)
+        .or_else(|| item_text(it).map(|t| t.3).filter(|s| !s.is_empty()))
+        .unwrap_or(it.confirm)
 }
 
 fn category_en(key: &str) -> Option<&'static str> {

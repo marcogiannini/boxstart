@@ -12,6 +12,7 @@ const HELP: &str = "BoxStart — Linux post-installation in one click (Marco's B
 USAGE:
     boxstart                          open the graphical interface
     boxstart --list                   list every item for this system and its status
+    boxstart --check ID[,ID…]         exit 0 if every item is installed, 1 otherwise
     boxstart --profiles               list the ready-made profiles
     boxstart --install ID[,ID…]       install one or more items
     boxstart --remove ID[,ID…]        remove one or more items
@@ -22,6 +23,7 @@ USAGE:
 OPTIONS:
     -y, --yes                         do not ask for confirmation
     --no-snapshot                     skip the Timeshift restore point
+    --offline                         do not download the updated catalog
     -V, --version                     print the version
     -h, --help                        print this help
 
@@ -56,6 +58,8 @@ pub fn run(args: &[String], version: &str) -> Option<i32> {
     let mut install: Vec<String> = Vec::new();
     let mut remove: Vec<String> = Vec::new();
     let mut action: Option<&str> = None;
+    let mut check: Vec<String> = Vec::new();
+    let mut offline = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -69,6 +73,11 @@ pub fn run(args: &[String], version: &str) -> Option<i32> {
             }
             "-y" | "--yes" => yes = true,
             "--no-snapshot" => snapshot = false,
+            "--offline" => offline = true,
+            "--check" => {
+                action = Some("check");
+                check.extend(it.next().map(|v| split_ids(v)).unwrap_or_default());
+            }
             "--list" => action = Some("list"),
             "--profiles" => action = Some("profiles"),
             "--report" => action = Some("report"),
@@ -103,6 +112,16 @@ pub fn run(args: &[String], version: &str) -> Option<i32> {
         }
     }
 
+    // catalogo aggiornato online (quello salvato è già stato caricato da main)
+    let needs_catalog = action.is_some_and(|a| a == "list" || a == "check") || !install.is_empty() || !remove.is_empty();
+    if needs_catalog && !offline && theme::Settings::load().online_catalog {
+        if let Some(t) = crate::remote::refresh() {
+            if let Err(e) = crate::catalog::load_overlay(&t) {
+                eprintln!("⚠ {}: {e}", tr!("Catalogo online", "Online catalog"));
+            }
+        }
+    }
+
     let g = match guide() {
         Ok(g) => g,
         Err(e) => {
@@ -123,6 +142,21 @@ pub fn run(args: &[String], version: &str) -> Option<i32> {
             let os = runner::os_info();
             println!("{}", extras::system_report(version, &os.pretty, "cli", &format!("{:?}", i18n::lang()), &[]));
             return Some(0);
+        }
+        Some("check") => {
+            let st = runner::detect_all(g.ordered());
+            let mut all = !check.is_empty();
+            for id in &check {
+                let s = match g.find(id) {
+                    Some(_) => st.get(id.as_str()).copied(),
+                    None => None,
+                };
+                if s != Some(Status::Installed) {
+                    all = false;
+                }
+                println!("{id:<16} {}", if g.find(id).is_none() { tr!("sconosciuto", "unknown") } else { status_word(s) });
+            }
+            return Some(if all { 0 } else { 1 });
         }
         Some("list") => {
             let st = runner::detect_all(g.ordered());
