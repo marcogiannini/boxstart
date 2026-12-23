@@ -30,6 +30,7 @@
   <url type="homepage">https://www.marcosbox.com/</url>
   <url type="vcs-browser">https://github.com/marcogiannini/boxstart</url>
   <url type="bugtracker">https://github.com/marcogiannini/boxstart/issues</url>
+  <url type="donation">https://ko-fi.com/marcosbox</url>
   <screenshots>
     <screenshot type="default">
       <image>https://raw.githubusercontent.com/marcogiannini/boxstart/main/docs/screenshot-benvenuto.png</image>
@@ -58,6 +59,12 @@
   </keywords>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.2.0" date="2026-12-23">
+      <description><p>Sostegno a Marco's Box su Ko-fi direttamente dal programma.</p></description>
+    </release>
+    <release version="2.1.0" date="2026-12-22">
+      <description><p>Catalogo aggiornato online, verifica SHA256 degli aggiornamenti, test reali degli script.</p></description>
+    </release>
     <release version="2.0.0" date="2026-12-17">
       <description>
         <p>Profiles, Timeshift restore points, export/import, NVIDIA drivers, firmware, zram, firewall, GNOME tools, Marco's Box news, system report and command line.</p>

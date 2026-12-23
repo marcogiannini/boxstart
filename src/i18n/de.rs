@@ -4,6 +4,11 @@ use super::ItemText;
 
 pub fn ui(en: &str) -> Option<&'static str> {
     Some(match en {
+        "♥ Support Marco's Box on Ko-fi" => "♥ Marco's Box auf Ko-fi unterstützen",
+        "♥ Support on Ko-fi" => "♥ Auf Ko-fi unterstützen",
+        "Buy Marco's Box a coffee" => "Spendiere Marco's Box einen Kaffee",
+        "BoxStart is free and will stay that way" => "BoxStart ist kostenlos und bleibt es auch",
+        "If it saved you time, you can support Marco's Box with a coffee on Ko-fi." => "Wenn es dir Zeit gespart hat, kannst du Marco's Box mit einem Kaffee auf Ko-fi unterstützen.",
         "Online catalog" => "Online-Katalog",
         "Catalog updated with the latest from Marco's Box." => "Katalog mit den Neuheiten von Marco's Box aktualisiert.",
         "Online-updated catalog" => "Online aktualisierter Katalog",

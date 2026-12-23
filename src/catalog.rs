@@ -2,6 +2,8 @@
 //! di Marco's Box (https://www.marcosbox.com) per Ubuntu e Fedora.
 
 pub const SITE_URL: &str = "https://www.marcosbox.com/";
+/// Donazioni per Marco's Box.
+pub const KOFI_URL: &str = "https://ko-fi.com/marcosbox";
 pub const REPO_URL: &str = "https://github.com/marcogiannini/boxstart";
 pub const DUALBOOT_URL: &str = "https://www.marcosbox.com/?s=dual+boot+orario";
 

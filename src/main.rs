@@ -825,6 +825,10 @@ impl App {
                         runner::open_url(SITE_URL);
                         ui.close_menu();
                     }
+                    if ui.button(tr!("♥ Sostieni Marco's Box su Ko-fi", "♥ Support Marco's Box on Ko-fi")).clicked() {
+                        runner::open_url(catalog::KOFI_URL);
+                        ui.close_menu();
+                    }
                     if ui.button(tr!("ℹ Informazioni su BoxStart", "ℹ About BoxStart")).clicked() {
                         self.show_about = true;
                         ui.close_menu();
@@ -1014,6 +1018,9 @@ impl App {
 
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
             ui.add_space(10.0);
+            ui.hyperlink_to(RichText::new(tr!("♥ Sostieni su Ko-fi", "♥ Support on Ko-fi")).size(12.5).color(pal.muted), catalog::KOFI_URL)
+                .on_hover_text(tr!("Offri un caffè a Marco's Box", "Buy Marco's Box a coffee"));
+            ui.add_space(2.0);
             ui.hyperlink_to(RichText::new("www.marcosbox.com").color(pal.accent_text).family(theme::bold()), SITE_URL);
             ui.label(RichText::new(tr!("Basato sulle guide di", "Based on the guides by")).size(11.5).color(pal.muted));
         });
@@ -1464,6 +1471,35 @@ impl App {
                             });
                         ui.add_space(10.0);
                     }
+                    // donazioni
+                    egui::Frame::new()
+                        .fill(pal.card)
+                        .stroke(Stroke::new(1.0_f32, pal.border))
+                        .corner_radius(CornerRadius::same(14))
+                        .inner_margin(egui::Margin::symmetric(14, 12))
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.horizontal(|ui| {
+                                let text_w = (ui.available_width() - 190.0).max(160.0);
+                                ui.vertical(|ui| {
+                                    ui.set_max_width(text_w);
+                                    ui.label(RichText::new(tr!("BoxStart è gratuito e lo resterà", "BoxStart is free and will stay that way")).family(theme::bold()));
+                                    ui.label(
+                                        RichText::new(tr!(
+                                            "Se ti ha fatto risparmiare tempo, puoi sostenere Marco's Box con un caffè su Ko-fi.",
+                                            "If it saved you time, you can support Marco's Box with a coffee on Ko-fi."
+                                        ))
+                                        .color(pal.muted),
+                                    );
+                                });
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                    if ui.add(egui::Button::new(tr!("♥ Sostieni su Ko-fi", "♥ Support on Ko-fi")).min_size(Vec2::new(0.0, 32.0))).clicked() {
+                                        runner::open_url(catalog::KOFI_URL);
+                                    }
+                                });
+                            });
+                        });
+                    ui.add_space(10.0);
                     let mut show = self.settings.show_welcome;
                     if ui.checkbox(&mut show, tr!("Mostra questa schermata all'avvio", "Show this screen at startup")).changed() {
                         self.settings.show_welcome = show;
@@ -1633,6 +1669,7 @@ impl App {
                     ui.add_space(8.0);
                     ui.hyperlink_to("🌐 www.marcosbox.com", SITE_URL);
                     ui.hyperlink_to(tr!("💻 Codice sorgente su GitHub", "💻 Source code on GitHub"), REPO_URL);
+                    ui.hyperlink_to(tr!("♥ Sostieni Marco's Box su Ko-fi", "♥ Support Marco's Box on Ko-fi"), catalog::KOFI_URL);
                     ui.add_space(4.0);
                     ui.label(RichText::new(tr!("Software libero con licenza MIT", "Free software under the MIT license")).size(12.0).color(pal.muted));
                 });

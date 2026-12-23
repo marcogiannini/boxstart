@@ -3,6 +3,14 @@
 Tutte le modifiche rilevanti di BoxStart. Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/)
 e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [2.2.0] — 2026-12-23
+
+### Aggiunto
+- Sostegno a Marco's Box su [Ko-fi](https://ko-fi.com/marcosbox): riquadro nella schermata di benvenuto,
+  link in fondo alla barra laterale, voce nel menu ☰ e nella finestra Informazioni, in tutte e cinque le lingue.
+- Pulsante «Sponsor» nella pagina GitHub (`.github/FUNDING.yml`), badge e sezione nel README.
+- Link per le donazioni nei metadati AppStream, mostrato da GNOME Software e Discover.
+
 ## [2.1.0] — 2026-12-22
 
 ### Aggiunto
@@ -86,6 +94,7 @@ Trovati dai nuovi test reali:
 - Prima versione: guide post-installazione di Ubuntu e Fedora, riconoscimento della distribuzione,
   pacchetti `.deb` e `.rpm`.
 
+[2.2.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.2.0
 [2.1.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.1.0
 [2.0.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.0.0
 [1.6.0]: https://github.com/marcogiannini/boxstart/releases/tag/v1.6.0

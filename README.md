@@ -16,6 +16,7 @@
   <img alt="Licenza MIT" src="https://img.shields.io/badge/licenza-MIT-blue">
   <img alt="Ubuntu 22.04–26.10" src="https://img.shields.io/badge/Ubuntu-22.04%20–%2026.10-e95420">
   <img alt="Fedora 44–45" src="https://img.shields.io/badge/Fedora-44%20–%2045-51a2da">
+  <a href="https://ko-fi.com/marcosbox"><img alt="Ko-fi" src="https://img.shields.io/badge/Ko--fi-sostieni%20Marco's%20Box-ff5e5b?logo=ko-fi&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -383,6 +384,16 @@ sudo apt install ./boxstart_amd64.deb
 # Fedora y derivadas
 sudo dnf install https://github.com/marcogiannini/boxstart/releases/latest/download/boxstart.x86_64.rpm
 ```
+
+## Sostieni il progetto · Support the project
+
+<p align="center"><a href="https://ko-fi.com/marcosbox"><img src="https://storage.ko-fi.com/cdn/kofi2.png?v=3" alt="Offrimi un caffè su Ko-fi" height="40"></a></p>
+
+- 🇮🇹 BoxStart è gratuito e lo resterà. Se ti ha fatto risparmiare tempo, puoi sostenere Marco's Box con un caffè su [Ko-fi](https://ko-fi.com/marcosbox): aiuta a tenere aggiornati il programma, le guide e il podcast.
+- 🇬🇧 BoxStart is free and will stay that way. If it saved you time, you can support Marco's Box with a coffee on [Ko-fi](https://ko-fi.com/marcosbox).
+- 🇫🇷 BoxStart est gratuit et le restera. S'il vous a fait gagner du temps, vous pouvez soutenir Marco's Box avec un café sur [Ko-fi](https://ko-fi.com/marcosbox).
+- 🇩🇪 BoxStart ist kostenlos und bleibt es auch. Wenn es dir Zeit gespart hat, kannst du Marco's Box mit einem Kaffee auf [Ko-fi](https://ko-fi.com/marcosbox) unterstützen.
+- 🇪🇸 BoxStart es gratuito y lo seguirá siendo. Si te ha ahorrado tiempo, puedes apoyar a Marco's Box con un café en [Ko-fi](https://ko-fi.com/marcosbox).
 
 ## Licenza · License · Licence · Lizenz · Licencia
 [MIT](LICENSE) © 2026 Marco Giannini — [Marco's Box](https://www.marcosbox.com)
