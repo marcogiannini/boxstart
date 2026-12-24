@@ -5,7 +5,8 @@ use std::process::{Command, Stdio};
 
 pub const RELEASES_URL: &str = "https://github.com/marcogiannini/boxstart/releases/latest";
 const API_URL: &str = "https://api.github.com/repos/marcogiannini/boxstart/releases/latest";
-const DOWNLOAD: &str = "https://github.com/marcogiannini/boxstart/releases/latest/download";
+/// Base dei download di una release precisa: `{DOWNLOAD}/<tag>/<file>`.
+const DOWNLOAD: &str = "https://github.com/marcogiannini/boxstart/releases/download";
 
 /// Come è stato installato BoxStart: decide come aggiornarlo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,26 +90,44 @@ pub fn is_newer(remote: &str, local: &str) -> bool {
 
 #[derive(Clone, Debug)]
 pub struct Available {
+    /// Versione mostrata all'utente («2.2.1»).
     pub version: String,
+    /// Tag della release da cui scaricare («v2.2.1»): la stessa versione mostrata all'utente.
+    pub tag: String,
+}
+
+/// Un tag usabile in un URL e in uno script: solo lettere, cifre, «.», «-» e «_».
+fn safe_tag(tag: &str) -> bool {
+    !tag.is_empty() && tag.len() <= 64 && tag.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
 }
 
 /// Restituisce la nuova versione, se ce n'è una più recente di quella in uso.
 pub fn check(current: &str) -> Option<Available> {
     // BOXSTART_FAKE_UPDATE=1.9.9 simula una nuova versione (utile per i test dell'interfaccia).
     if let Ok(v) = std::env::var("BOXSTART_FAKE_UPDATE") {
-        return is_newer(&v, current).then_some(Available { version: v });
+        let tag = format!("v{}", v.trim_start_matches('v'));
+        return is_newer(&v, current).then_some(Available { version: v, tag });
     }
     let json = fetch(API_URL)?;
     let tag = json_string(&json, "tag_name")?;
-    is_newer(&tag, current).then(|| Available { version: tag.trim_start_matches('v').to_string() })
+    if !safe_tag(&tag) {
+        return None;
+    }
+    is_newer(&tag, current).then(|| Available { version: tag.trim_start_matches('v').to_string(), tag })
 }
 
-/// Script (eseguito come root) che installa l'ultima versione con il gestore pacchetti giusto.
-/// Il pacchetto viene installato solo se il suo SHA256 corrisponde a quello pubblicato nella release.
-pub fn install_script(kind: InstallKind) -> Option<String> {
+/// Script (eseguito come root) che installa la versione `tag` con il gestore pacchetti giusto.
+/// Pacchetto e `SHA256SUMS.txt` vengono dalla stessa release mostrata all'utente (non da
+/// `latest`, che potrebbe cambiare nel frattempo) e il pacchetto viene installato solo se il suo
+/// SHA256 coincide con quello pubblicato. Senza impronta, o con impronta diversa, si ferma.
+pub fn install_script(kind: InstallKind, tag: &str) -> Option<String> {
+    if !safe_tag(tag) {
+        return None;
+    }
+    let base = format!("{DOWNLOAD}/{tag}");
     let dl = "dl() { if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar -o \"$2\" \"$1\"; else wget -nv -O \"$2\" \"$1\"; fi; }; ";
     let verify = format!(
-        "echo \"{checking}\"; dl {DOWNLOAD}/SHA256SUMS.txt \"$T/SHA256SUMS.txt\" || exit 1; \
+        "echo \"{checking}\"; dl {base}/SHA256SUMS.txt \"$T/SHA256SUMS.txt\" || exit 1; \
          EXP=$(awk -v n=\"$N\" '$2==n || $2==\"*\"n {{print $1}}' \"$T/SHA256SUMS.txt\" | head -n1); \
          GOT=$(sha256sum \"$F\" | cut -d' ' -f1); \
          if [ -z \"$EXP\" ] || [ \"$EXP\" != \"$GOT\" ]; then echo \"✖ {bad}\"; echo \"  atteso/expected: ${{EXP:-?}}\"; echo \"  trovato/found:   $GOT\"; exit 1; fi; \
@@ -129,7 +148,7 @@ pub fn install_script(kind: InstallKind) -> Option<String> {
     };
     Some(format!(
         "{dl}T=$(mktemp -d); chmod 755 \"$T\"; trap 'rm -rf \"$T\"' EXIT; {name}; F=\"$T/$N\"; \
-         echo \"Download: {DOWNLOAD}/$N\"; dl \"{DOWNLOAD}/$N\" \"$F\" || exit 1; {verify}{install}"
+         echo \"Download: {base}/$N\"; dl \"{base}/$N\" \"$F\" || exit 1; {verify}{install}"
     ))
 }
 
@@ -170,9 +189,9 @@ mod tests {
         std::fs::write(dir.join("boxstart.x86_64.rpm"), b"pacchetto").unwrap();
         let sum = Command::new("sha256sum").arg("boxstart.x86_64.rpm").current_dir(&dir).output().unwrap();
         std::fs::write(dir.join("SHA256SUMS.txt"), &sum.stdout).unwrap();
-        let base = install_script(InstallKind::Rpm)
+        let base = install_script(InstallKind::Rpm, "v9.9.9")
             .unwrap()
-            .replace(DOWNLOAD, &format!("file://{}", dir.display()))
+            .replace(&format!("{DOWNLOAD}/v9.9.9"), &format!("file://{}", dir.display()))
             .replace("N=boxstart.$(uname -m).rpm", "N=boxstart.x86_64.rpm")
             .replace("dnf install -y \"$F\"", "echo INSTALLATO");
         let run = || Command::new("bash").args(["-c", &base]).output().unwrap();
@@ -187,9 +206,19 @@ mod tests {
     #[test]
     fn script_validi() {
         for k in [InstallKind::Deb, InstallKind::Rpm] {
-            let s = install_script(k).unwrap();
+            let s = install_script(k, "v2.2.1").unwrap();
             let st = Command::new("bash").args(["-n", "-c", &s]).status().unwrap();
             assert!(st.success(), "{s}");
+            assert!(s.contains("/releases/download/v2.2.1/") && !s.contains("latest"), "{s}");
+        }
+        assert!(install_script(InstallKind::Portable, "v2.2.1").is_none());
+    }
+
+    /// Un tag strano dall'API non deve finire in un URL o in uno script eseguito come root.
+    #[test]
+    fn rifiuta_tag_non_validi() {
+        for t in ["", "v1.0; rm -rf /", "v1.0$(id)", "../v1", "v1 0", "v1\"x"] {
+            assert!(install_script(InstallKind::Deb, t).is_none(), "{t}");
         }
     }
 }

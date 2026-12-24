@@ -272,11 +272,12 @@ impl App {
 
     /// Avvia l'installazione dell'ultima versione di BoxStart.
     fn start_update(&mut self, ctx: &egui::Context) {
-        let Some(script) = update::install_script(self.install_kind) else {
+        let Some(found) = self.update_found.lock().unwrap().clone() else { return };
+        let Some(script) = update::install_script(self.install_kind, &found.tag) else {
             runner::open_url(update::RELEASES_URL);
             return;
         };
-        let v = self.update_found.lock().unwrap().as_ref().map(|a| a.version.clone()).unwrap_or_default();
+        let v = found.version;
         self.updating = true;
         self.log_open = true;
         self.welcome = false;

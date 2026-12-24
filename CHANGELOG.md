@@ -3,6 +3,16 @@
 Tutte le modifiche rilevanti di BoxStart. Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/)
 e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [2.2.1] — 2026-12-24
+
+### Sicurezza
+- L'aggiornamento automatico scarica il pacchetto e `SHA256SUMS.txt` dalla **stessa release mostrata
+  all'utente** (`releases/download/<tag>/`) invece che da `releases/latest`, che può cambiare tra il controllo e
+  l'installazione. Se l'impronta manca o non coincide, l'aggiornamento si ferma con un errore chiaro
+  ([#1](https://github.com/marcogiannini/boxstart/issues/1), grazie a @111blackeagle111).
+- Il tag letto dall'API di GitHub viene accettato solo se contiene lettere, cifre, «.», «-» e «_», prima di
+  finire in un URL o nello script eseguito come root.
+
 ## [2.2.0] — 2026-12-23
 
 ### Aggiunto
@@ -94,6 +104,7 @@ Trovati dai nuovi test reali:
 - Prima versione: guide post-installazione di Ubuntu e Fedora, riconoscimento della distribuzione,
   pacchetti `.deb` e `.rpm`.
 
+[2.2.1]: https://github.com/marcogiannini/boxstart/releases/tag/v2.2.1
 [2.2.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.2.0
 [2.1.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.1.0
 [2.0.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.0.0
