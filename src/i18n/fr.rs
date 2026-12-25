@@ -4,6 +4,8 @@ use super::ItemText;
 
 pub fn ui(en: &str) -> Option<&'static str> {
     Some(match en {
+        "Copy address" => "Copier l'adresse",
+        "Write to Marco's Box" => "Écrire à Marco's Box",
         "♥ Support Marco's Box on Ko-fi" => "♥ Soutenir Marco's Box sur Ko-fi",
         "♥ Support on Ko-fi" => "♥ Soutenir sur Ko-fi",
         "Buy Marco's Box a coffee" => "Offrez un café à Marco's Box",

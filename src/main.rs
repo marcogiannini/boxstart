@@ -1667,7 +1667,30 @@ impl App {
                         );
                         ui.label(RichText::new(t).size(11.5).color(pal.muted));
                     }
-                    ui.add_space(8.0);
+                    ui.add_space(10.0);
+                    ui.label(
+                        RichText::new(trf!(
+                            "Creato da {}",
+                            "Created by {}",
+                            "Créé par {}",
+                            "Erstellt von {}",
+                            "Creado por {}",
+                            catalog::AUTHOR
+                        ))
+                        .family(theme::bold()),
+                    );
+                    let mail = ui
+                        .link(format!("✉ {}", catalog::EMAIL))
+                        .on_hover_text(tr!("Scrivi a Marco's Box", "Write to Marco's Box"));
+                    if mail.clicked() {
+                        runner::open_url(&format!("mailto:{}?subject=BoxStart%20{VERSION}", catalog::EMAIL));
+                    }
+                    mail.context_menu(|ui| {
+                        if ui.button(tr!("Copia indirizzo", "Copy address")).clicked() {
+                            ui.ctx().copy_text(catalog::EMAIL.to_string());
+                            ui.close_menu();
+                        }
+                    });
                     ui.hyperlink_to("🌐 www.marcosbox.com", SITE_URL);
                     ui.hyperlink_to(tr!("💻 Codice sorgente su GitHub", "💻 Source code on GitHub"), REPO_URL);
                     ui.hyperlink_to(tr!("♥ Sostieni Marco's Box su Ko-fi", "♥ Support Marco's Box on Ko-fi"), catalog::KOFI_URL);

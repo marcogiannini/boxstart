@@ -3,6 +3,15 @@
 Tutte le modifiche rilevanti di BoxStart. Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/)
 e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [2.2.2] — 2026-12-25
+
+### Aggiunto
+- Nella finestra «Informazioni su BoxStart»: «Creato da Marco Giannini» e l'indirizzo info@marcosbox.com,
+  che apre il programma di posta (clic destro per copiarlo).
+
+### Modificato
+- Pacchetti .deb e .rpm e metadati AppStream: come manutentore e contatto c'è ora info@marcosbox.com.
+
 ## [2.2.1] — 2026-12-24
 
 ### Sicurezza
@@ -104,6 +113,7 @@ Trovati dai nuovi test reali:
 - Prima versione: guide post-installazione di Ubuntu e Fedora, riconoscimento della distribuzione,
   pacchetti `.deb` e `.rpm`.
 
+[2.2.2]: https://github.com/marcogiannini/boxstart/releases/tag/v2.2.2
 [2.2.1]: https://github.com/marcogiannini/boxstart/releases/tag/v2.2.1
 [2.2.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.2.0
 [2.1.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.1.0

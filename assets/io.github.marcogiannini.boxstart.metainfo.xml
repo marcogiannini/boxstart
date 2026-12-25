@@ -9,6 +9,7 @@
   <summary xml:lang="fr">La post-installation de Linux en un clic</summary>
   <summary xml:lang="de">Linux nach der Installation mit einem Klick einrichten</summary>
   <summary xml:lang="es">La postinstalación de Linux en un clic</summary>
+  <update_contact>info@marcosbox.com</update_contact>
   <developer id="io.github.marcogiannini">
     <name>Marco Giannini — Marco's Box</name>
   </developer>
@@ -29,6 +30,7 @@
   <launchable type="desktop-id">boxstart.desktop</launchable>
   <url type="homepage">https://www.marcosbox.com/</url>
   <url type="vcs-browser">https://github.com/marcogiannini/boxstart</url>
+  <url type="contact">https://www.marcosbox.com/</url>
   <url type="bugtracker">https://github.com/marcogiannini/boxstart/issues</url>
   <url type="donation">https://ko-fi.com/marcosbox</url>
   <screenshots>
@@ -59,6 +61,9 @@
   </keywords>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.2.2" date="2026-12-25">
+      <description><p>Autore e contatti nella finestra Informazioni.</p></description>
+    </release>
     <release version="2.2.1" date="2026-12-24">
       <description><p>L'aggiornamento automatico scarica e verifica il pacchetto della stessa release mostrata all'utente.</p></description>
     </release>

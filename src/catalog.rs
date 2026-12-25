@@ -3,6 +3,9 @@
 
 pub const SITE_URL: &str = "https://www.marcosbox.com/";
 /// Donazioni per Marco's Box.
+/// Autore e contatto.
+pub const AUTHOR: &str = "Marco Giannini";
+pub const EMAIL: &str = "info@marcosbox.com";
 pub const KOFI_URL: &str = "https://ko-fi.com/marcosbox";
 pub const REPO_URL: &str = "https://github.com/marcogiannini/boxstart";
 pub const DUALBOOT_URL: &str = "https://www.marcosbox.com/?s=dual+boot+orario";

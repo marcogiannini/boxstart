@@ -396,4 +396,4 @@ sudo dnf install https://github.com/marcogiannini/boxstart/releases/latest/downl
 - 🇪🇸 BoxStart es gratuito y lo seguirá siendo. Si te ha ahorrado tiempo, puedes apoyar a Marco's Box con un café en [Ko-fi](https://ko-fi.com/marcosbox).
 
 ## Licenza · License · Licence · Lizenz · Licencia
-[MIT](LICENSE) © 2026 Marco Giannini — [Marco's Box](https://www.marcosbox.com)
+[MIT](LICENSE) © 2026 Marco Giannini — [Marco's Box](https://www.marcosbox.com) · ✉ [info@marcosbox.com](mailto:info@marcosbox.com)
