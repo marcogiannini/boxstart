@@ -99,6 +99,7 @@ jobs:
         if: matrix.family == 'mint'
         run: |
           # deve riconoscere Mint: niente snap e codec di Mint
+          cat /etc/os-release; cat /etc/lsb-release 2>/dev/null; ls /etc/linuxmint 2>/dev/null || true
           boxstart --offline --list | tee /tmp/list.txt
           ! grep -q '^tweaks ' /tmp/list.txt || { echo "::error::voci GNOME visibili su Mint"; exit 1; }
           bash ci/test-scripts.sh "$MINT_INSTALL" "$MINT_CHECK" "$MINT_REMOVE"

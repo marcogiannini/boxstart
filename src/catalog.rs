@@ -151,7 +151,7 @@ pub fn gnome_desktop() -> bool {
     static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *V.get_or_init(|| {
         let id = crate::runner::os_info().id.to_ascii_lowercase();
-        if ["linuxmint", "lmde", "pop"].contains(&id.as_str()) {
+        if is_mint() || id == "pop" {
             return false;
         }
         let de = std::env::var("BOXSTART_DESKTOP").or_else(|_| std::env::var("XDG_CURRENT_DESKTOP")).unwrap_or_default();
@@ -165,7 +165,11 @@ pub fn is_mint() -> bool {
     *V.get_or_init(|| match std::env::var("BOXSTART_MINT").as_deref() {
         Ok("0") => false,
         Ok("1") => true,
-        _ => ["linuxmint", "lmde"].contains(&crate::runner::os_info().id.to_ascii_lowercase().as_str()),
+        _ => {
+            ["linuxmint", "lmde"].contains(&crate::runner::os_info().id.to_ascii_lowercase().as_str())
+                || std::path::Path::new("/etc/linuxmint/info").exists()
+                || std::fs::read_to_string("/etc/lsb-release").is_ok_and(|t| t.lines().any(|l| l.trim() == "DISTRIB_ID=LinuxMint"))
+        }
     })
 }
 
