@@ -29,6 +29,7 @@
 
 <p align="center">
   <img src="docs/screenshot-benvenuto.png" alt="Schermata di benvenuto" width="49%">
+  <img src="docs/screenshot-mint.png" alt="BoxStart su Linux Mint: app in Flatpak e codec di Mint" width="49%">
   <img src="docs/screenshot-ubuntu.png" alt="BoxStart su Ubuntu, tema scuro" width="49%">
 </p>
 
@@ -113,6 +114,11 @@ scegliendo il pacchetto giusto per la distribuzione e l'architettura.
   (inglese per tutte le altre lingue).
 - Aggiornamento automatico: avvisa quando esce una nuova versione e la installa con un clic, dopo averne
   controllato l'impronta SHA256.
+- **Si adatta alla distro**: su Linux Mint, Pop!_OS e sulle altre derivate senza snap propone le app in
+  Flatpak (VS Code dal repository di Microsoft), su Mint usa il metapacchetto dei codec `mint-meta-codecs`, e le
+  personalizzazioni di GNOME compaiono solo se il desktop è GNOME.
+- **Le altre app di Marco's Box**: BoxSentry, BoxMisura, Dropall e Amministrabile si installano dalla schermata
+  di benvenuto.
 - **Catalogo aggiornato online**: correzioni e programmi nuovi arrivano senza aspettare una nuova versione.
 - Se consulti la guida di un'altra distribuzione, l'installazione viene disattivata per sicurezza.
 

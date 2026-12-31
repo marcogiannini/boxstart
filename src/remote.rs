@@ -62,6 +62,8 @@ pub struct REntry {
     #[serde(default)]
     pub i18n: HashMap<String, Text>,
     pub ubuntu: Option<RCmds>,
+    /// Comandi per le derivate di Ubuntu senza snap (Linux Mint, Pop!_OS), se `ubuntu` è una snap.
+    pub ubuntu_nosnap: Option<RCmds>,
     pub fedora: Option<RCmds>,
 }
 
@@ -162,6 +164,9 @@ impl Overlay {
         let mut warn = Vec::new();
         for r in &self.entries {
             let cmds = |c: &Option<RCmds>| -> Result<Option<Cmds>, String> { c.as_ref().map(|c| c.to_cmds()).transpose() };
+            if let Err(e) = cmds(&r.ubuntu_nosnap) {
+                warn.push(format!("{} (ubuntu_nosnap): {e}", r.id));
+            }
             let (u, f) = match (cmds(&r.ubuntu), cmds(&r.fedora)) {
                 (Ok(u), Ok(f)) => (u, f),
                 (Err(e), _) | (_, Err(e)) => {
@@ -221,6 +226,23 @@ impl Overlay {
         }
         (out, warn)
     }
+}
+
+/// Alternative alle snap arrivate dal catalogo online: id → comandi.
+static NOSNAP: RwLock<Option<HashMap<String, Cmds>>> = RwLock::new(None);
+
+pub fn set_nosnap(o: Option<&Overlay>) {
+    *NOSNAP.write().unwrap() = o.map(|o| {
+        o.entries
+            .iter()
+            .filter_map(|e| Some((e.id.clone(), e.ubuntu_nosnap.as_ref()?.to_cmds().ok()?)))
+            .collect()
+    });
+}
+
+/// Comandi senza snap per una voce, se il catalogo online li fornisce.
+pub fn nosnap(id: &str) -> Option<Cmds> {
+    NOSNAP.read().unwrap().as_ref()?.get(id).copied()
 }
 
 /// Campi traducibili di una voce.

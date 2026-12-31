@@ -110,10 +110,24 @@ pub struct Entry {
 
 impl Entry {
     fn resolve(&self, f: Family) -> Option<Item> {
-        let c = match f {
+        let mut c = match f {
             Family::Ubuntu => self.ubuntu,
             Family::Fedora => self.fedora,
         }?;
+        // le personalizzazioni di GNOME solo dove c'è GNOME
+        if self.category == "Desktop GNOME" && !gnome_desktop() {
+            return None;
+        }
+        // derivate senza snap (Linux Mint, Pop!_OS…): al posto della snap, la versione Flatpak
+        if f == Family::Ubuntu && c.kind == Kind::Snap && !snap_available() {
+            c = nosnap(self.id)?;
+        }
+        // Linux Mint ha i suoi metapacchetti (codec)
+        if f == Family::Ubuntu && is_mint() {
+            if let Some(m) = mint(self.id) {
+                c = m;
+            }
+        }
         Some(Item {
             id: self.id,
             name: self.name,
@@ -128,6 +142,47 @@ impl Entry {
             tip: self.tip,
         })
     }
+}
+
+/// Il desktop è GNOME? No su Linux Mint (Cinnamon, MATE, Xfce), su Pop!_OS (COSMIC) e quando
+/// `XDG_CURRENT_DESKTOP` indica un altro desktop (KDE, Xfce…). Se la variabile manca (riga di
+/// comando via ssh, container) le voci restano visibili. `BOXSTART_DESKTOP` la sostituisce (test).
+pub fn gnome_desktop() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| {
+        let id = crate::runner::os_info().id.to_ascii_lowercase();
+        if ["linuxmint", "lmde", "pop"].contains(&id.as_str()) {
+            return false;
+        }
+        let de = std::env::var("BOXSTART_DESKTOP").or_else(|_| std::env::var("XDG_CURRENT_DESKTOP")).unwrap_or_default();
+        de.trim().is_empty() || de.to_ascii_uppercase().split(':').any(|d| d == "GNOME" || d == "UBUNTU" || d == "UNITY")
+    })
+}
+
+/// Linux Mint (anche LMDE)? `BOXSTART_MINT=0|1` forza la scelta (test).
+pub fn is_mint() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| match std::env::var("BOXSTART_MINT").as_deref() {
+        Ok("0") => false,
+        Ok("1") => true,
+        _ => ["linuxmint", "lmde"].contains(&crate::runner::os_info().id.to_ascii_lowercase().as_str()),
+    })
+}
+
+/// Snap è utilizzabile su questo sistema? No su Linux Mint (che lo blocca con
+/// `nosnap.pref`), su Pop!_OS e su qualsiasi sistema senza il comando `snap`.
+/// `BOXSTART_SNAP=0|1` forza la scelta (test).
+pub fn snap_available() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| match std::env::var("BOXSTART_SNAP").as_deref() {
+        Ok("0") => false,
+        Ok("1") => true,
+        _ => {
+            let blocked = std::path::Path::new("/etc/apt/preferences.d/nosnap.pref").exists();
+            let has_snap = ["/usr/bin/snap", "/snap/bin/snap"].iter().any(|p| std::path::Path::new(p).exists());
+            has_snap && !blocked
+        }
+    })
 }
 
 /// Una guida post-installazione di Marco's Box.
@@ -170,6 +225,7 @@ pub fn set_overlay(o: Option<&crate::remote::Overlay>) -> Vec<String> {
         *r.write().unwrap() = None;
     }
     crate::remote::set_texts(o);
+    crate::remote::set_nosnap(o);
     warn
 }
 
@@ -223,7 +279,7 @@ pub const CATEGORIES: &[(&str, &str)] = &[
     ("Essenziali", "⚙"),
     ("Messaggistica", "💬"),
     ("Browser", "🌐"),
-    ("P2P", "🖧"),
+    ("Download e P2P", "⬇"),
     ("Ufficio e grafica", "🎨"),
     ("Svago e multimedia", "🎵"),
     ("Coding", "🖥"),
@@ -232,6 +288,7 @@ pub const CATEGORIES: &[(&str, &str)] = &[
     ("Utility", "🔧"),
     ("Suggerimenti", "ℹ"),
     ("ArtCraft", "★"),
+    ("App di Marco's Box", "♥"),
 ];
 
 /// Profili pronti: chiave, icona, voci da selezionare.
@@ -373,6 +430,43 @@ macro_rules! gh_release {
     };
 }
 
+/// Installa un'AppImage per l'utente che usa BoxStart (in `~/.local/bin`, così può aggiornarsi
+/// da sola), con icona e voce nel menu. Da root senza utente (riga di comando, CI) va in /opt.
+macro_rules! appimage {
+    ($n:literal, $url:literal, $icon:literal, $name:literal, $comment:literal, $cats:literal) => {
+        cmds!(
+            Kind::Deb,
+            Check::Shell(concat!("[ -x \"$HOME/.local/bin/", $n, ".AppImage\" ] || [ -x /opt/appimages/", $n, ".AppImage ]")),
+            concat!(
+                "N=", $n, "; ",
+                "dl() { if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar -o \"$2\" \"$1\"; else wget -nv -O \"$2\" \"$1\"; fi; }; ",
+                "U=${PKEXEC_UID:-${SUDO_UID:-0}}; H=$(getent passwd \"$U\" | cut -d: -f6); ",
+                "if [ \"$U\" != 0 ] && [ -d \"$H\" ]; then UN=$(id -un \"$U\"); B=\"$H/.local/bin\"; D=\"$H/.local/share/applications\"; I=\"$H/.local/share/icons/hicolor/256x256/apps\"; ",
+                "else U=0; B=/opt/appimages; D=/usr/share/applications; I=/usr/share/icons/hicolor/256x256/apps; fi; ",
+                "asu() { if [ \"$U\" = 0 ]; then \"$@\"; else runuser -u \"$UN\" -- \"$@\"; fi; }; ",
+                // le AppImage hanno bisogno di libfuse2
+                "if command -v apt-get >/dev/null 2>&1; then export DEBIAN_FRONTEND=noninteractive; dpkg-query -W -f='${db:Status-Status}' libfuse2t64 2>/dev/null | grep -qx installed || dpkg-query -W -f='${db:Status-Status}' libfuse2 2>/dev/null | grep -qx installed || ",
+                "apt-get install -y libfuse2t64 2>/dev/null || apt-get install -y libfuse2; ",
+                "elif command -v dnf >/dev/null 2>&1; then rpm -q fuse-libs >/dev/null 2>&1 || dnf install -y fuse-libs; fi; ",
+                "asu mkdir -p \"$B\" \"$D\" \"$I\" || exit 1; ",
+                "T=$(mktemp -d); chmod 755 \"$T\"; trap 'rm -rf \"$T\"' EXIT; echo \"Download: ", $url, "\"; ",
+                "dl '", $url, "' \"$T/app\" || exit 1; ",
+                "dl '", $icon, "' \"$T/icon.png\" || true; ",
+                "install -m 755 \"$T/app\" \"$B/$N.AppImage\" && { [ -s \"$T/icon.png\" ] && install -m 644 \"$T/icon.png\" \"$I/$N.png\"; true; } && ",
+                "printf '%s\\n' '[Desktop Entry]' 'Type=Application' 'Name=", $name, "' 'Comment=", $comment, "' \"Exec=$B/$N.AppImage %U\" \"Icon=$N\" 'Terminal=false' 'Categories=", $cats, "' > \"$D/$N.desktop\" || exit 1; ",
+                "[ \"$U\" = 0 ] || chown \"$U:$(id -g \"$U\")\" \"$B/$N.AppImage\" \"$D/$N.desktop\" \"$I/$N.png\" 2>/dev/null; ",
+                "command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database \"$D\" >/dev/null 2>&1; ",
+                "echo \"✔ $B/$N.AppImage\""
+            ),
+            concat!(
+                "N=", $n, "; U=${PKEXEC_UID:-${SUDO_UID:-0}}; H=$(getent passwd \"$U\" | cut -d: -f6); ",
+                "rm -f \"$H/.local/bin/$N.AppImage\" \"$H/.local/share/applications/$N.desktop\" \"$H/.local/share/icons/hicolor/256x256/apps/$N.png\" ",
+                "/opt/appimages/$N.AppImage /usr/share/applications/$N.desktop /usr/share/icons/hicolor/256x256/apps/$N.png; true"
+            )
+        )
+    };
+}
+
 // ───────────────────────── script condivisi
 
 const APTOS_INSTALL: &str = concat!(
@@ -421,6 +515,75 @@ pub const SNAPSHOT: &str = concat!(
 );
 
 const CHECK_7Z: Check = Check::Shell("command -v 7z >/dev/null 2>&1 || command -v 7zz >/dev/null 2>&1");
+
+macro_rules! flathub_app {
+    ($app:literal) => {
+        cmds!(
+            Kind::Flatpak,
+            Check::Shell(concat!("flatpak info ", $app, " >/dev/null 2>&1")),
+            with_flathub!("flatpak install -y --noninteractive flathub ", $app),
+            concat!("flatpak uninstall -y --noninteractive ", $app)
+        )
+    };
+}
+
+/// Visual Studio Code dal repository ufficiale di Microsoft (deb822), per le derivate senza snap:
+/// la versione Flatpak è isolata e non vede compilatori e strumenti installati nel sistema.
+const VSCODE_APT: &str = concat!(
+    "export DEBIAN_FRONTEND=noninteractive; apt-get install -y wget gpg && ",
+    "wget -qO- https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor --yes -o /usr/share/keyrings/microsoft.gpg && ",
+    "printf '%s\\n' 'Types: deb' 'URIs: https://packages.microsoft.com/repos/code' 'Suites: stable' 'Components: main' ",
+    "'Architectures: amd64,arm64,armhf' 'Signed-By: /usr/share/keyrings/microsoft.gpg' > /etc/apt/sources.list.d/vscode.sources && ",
+    "rm -f /etc/apt/sources.list.d/vscode.list && apt-get update && apt-get install -y code"
+);
+
+/// Comandi specifici di Linux Mint.
+fn mint(id: &str) -> Option<Cmds> {
+    match id {
+        // il metapacchetto dei codec di Mint (lo stesso del pulsante «Installa i codec multimediali»)
+        "codecs" => cmds!(
+            Kind::Apt,
+            Check::Pkg(&["mint-meta-codecs"]),
+            apt!(
+                "echo 'ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true' | debconf-set-selections; ",
+                "apt-get update && apt-get install -y mint-meta-codecs"
+            ),
+            apt_rm!("mint-meta-codecs")
+        ),
+        _ => None,
+    }
+}
+
+/// Comandi da usare al posto della snap sulle derivate di Ubuntu senza snap.
+fn nosnap(id: &str) -> Option<Cmds> {
+    if let Some(c) = crate::remote::nosnap(id) {
+        return Some(c);
+    }
+    match id {
+        "telegram" => flathub_app!("org.telegram.desktop"),
+        "gimp" => cmds!(
+            Kind::Flatpak,
+            Check::Shell("flatpak info org.gimp.GIMP >/dev/null 2>&1"),
+            with_flathub!(
+                "flatpak install -y --noninteractive flathub org.gimp.GIMP && ",
+                "{ flatpak install -y --noninteractive flathub org.gimp.GIMP.Plugin.GMic >/dev/null 2>&1 || true; }"
+            ),
+            "flatpak uninstall -y --noninteractive org.gimp.GIMP.Plugin.GMic >/dev/null 2>&1; flatpak uninstall -y --noninteractive org.gimp.GIMP"
+        ),
+        "inkscape" => flathub_app!("org.inkscape.Inkscape"),
+        "blender" => flathub_app!("org.blender.Blender"),
+        "vlc" => flathub_app!("org.videolan.VLC"),
+        "kdenlive" => flathub_app!("org.kde.kdenlive"),
+        "audacity" => flathub_app!("org.audacityteam.Audacity"),
+        "vscode" => cmds!(
+            Kind::Apt,
+            Check::Shell("dpkg-query -W -f='${db:Status-Status}' code 2>/dev/null | grep -qx installed"),
+            VSCODE_APT,
+            apt_rm!("code")
+        ),
+        _ => None,
+    }
+}
 
 const VSCODE_FEDORA: &str = concat!(
     "rpm --import https://packages.microsoft.com/keys/microsoft.asc && ",
@@ -566,7 +729,7 @@ pub const CATALOG: &[Entry] = &[
         id: "codecs",
         name: "Codec multimediali",
         category: "Codec e formati",
-        description: "Codec audio e video per riprodurre praticamente ogni formato: ubuntu-restricted-extras (con i font Microsoft) su Ubuntu, FFmpeg completo e gruppo multimedia di RPM Fusion su Fedora.",
+        description: "Codec audio e video per riprodurre praticamente ogni formato: ubuntu-restricted-extras (con i font Microsoft) su Ubuntu, il metapacchetto mint-meta-codecs su Linux Mint, FFmpeg completo e gruppo multimedia di RPM Fusion su Fedora.",
         url: "",
         confirm: "",
         tip: "Su Ubuntu l'EULA dei font Microsoft viene accettata automaticamente. Su Fedora serve RPM Fusion.",
@@ -852,7 +1015,7 @@ pub const CATALOG: &[Entry] = &[
         id: "telegram",
         name: "Telegram Desktop",
         category: "Messaggistica",
-        description: "Client ufficiale di Telegram: snap su Ubuntu, Flatpak da Flathub su Fedora.",
+        description: "Client ufficiale di Telegram: snap su Ubuntu, Flatpak da Flathub su Fedora e sulle derivate senza snap (Linux Mint, Pop!_OS).",
         url: "https://desktop.telegram.org/",
         confirm: "",
         tip: "",
@@ -954,7 +1117,7 @@ pub const CATALOG: &[Entry] = &[
     Entry {
         id: "amule",
         name: "aMule (eMule)",
-        category: "P2P",
+        category: "Download e P2P",
         description: "Client per le reti eD2k e Kad, l'equivalente Linux di eMule.",
         url: "",
         confirm: "",
@@ -1110,7 +1273,7 @@ pub const CATALOG: &[Entry] = &[
         id: "vscode",
         name: "Visual Studio Code",
         category: "Coding",
-        description: "Editor di codice di Microsoft: snap classic su Ubuntu, repository ufficiale di Microsoft su Fedora.",
+        description: "Editor di codice di Microsoft: snap classic su Ubuntu, repository ufficiale di Microsoft su Fedora e sulle derivate senza snap (Linux Mint, Pop!_OS).",
         url: "https://code.visualstudio.com/",
         confirm: "",
         tip: "",
@@ -1174,13 +1337,74 @@ pub const CATALOG: &[Entry] = &[
     Entry {
         id: "boxsentry",
         name: "BoxSentry",
-        category: "Utility",
+        category: "App di Marco's Box",
         description: "Controllo di sicurezza e privacy di Marco's Box: verifica aggiornamenti, firewall, cifratura, browser e rete di casa, cerca i leak di dati personali e spiega passo per passo come risolvere ogni problema.",
         url: "https://github.com/marcogiannini/boxsentry",
         confirm: "",
         tip: "Un altro programma di Marco's Box. Tutti i controlli funzionano senza permessi di amministratore.",
         ubuntu: cmds!(Kind::Deb, Check::Pkg(&["boxsentry"]), gh_release!(deb, "marcogiannini/boxsentry"), apt_rm!("boxsentry")),
         fedora: cmds!(Kind::Dnf, Check::Pkg(&["boxsentry"]), gh_release!(rpm, "marcogiannini/boxsentry"), dnf_rm!("boxsentry")),
+    },
+    Entry {
+        id: "boxmisura",
+        name: "BoxMisura",
+        category: "App di Marco's Box",
+        description: "Fotografa una facciata, scrivi due misure e ottieni tutte le altre: raddrizza la foto, trova finestre, porte e balconi e calcola superfici lorde e nette.",
+        url: "https://github.com/marcogiannini/boxmisura",
+        confirm: "",
+        tip: "Un altro programma di Marco's Box, pensato per tecnici e geometri.",
+        ubuntu: cmds!(Kind::Deb, Check::Pkg(&["boxmisura"]), gh_release!(deb, "marcogiannini/boxmisura"), apt_rm!("boxmisura")),
+        fedora: cmds!(Kind::Dnf, Check::Pkg(&["boxmisura"]), gh_release!(rpm, "marcogiannini/boxmisura"), dnf_rm!("boxmisura")),
+    },
+    Entry {
+        id: "dropall",
+        name: "Dropall",
+        category: "Download e P2P",
+        description: "Un solo programma per scaricare tutto: video e musica da YouTube e Spotify, file e torrent. Incolli il link, premi un pulsante e fa il resto.",
+        url: "https://github.com/marcogiannini/dropall",
+        confirm: "",
+        tip: "Installato come AppImage nella tua cartella personale, così si aggiorna da solo.",
+        ubuntu: appimage!(
+            "dropall",
+            "https://github.com/marcogiannini/dropall/releases/latest/download/dropall-linux-x86_64.AppImage",
+            "https://raw.githubusercontent.com/marcogiannini/dropall/main/assets/icon.png",
+            "Dropall",
+            "Scarica video, musica, file e torrent",
+            "AudioVideo;Network;"
+        ),
+        fedora: appimage!(
+            "dropall",
+            "https://github.com/marcogiannini/dropall/releases/latest/download/dropall-linux-x86_64.AppImage",
+            "https://raw.githubusercontent.com/marcogiannini/dropall/main/assets/icon.png",
+            "Dropall",
+            "Scarica video, musica, file e torrent",
+            "AudioVideo;Network;"
+        ),
+    },
+    Entry {
+        id: "amministrabile",
+        name: "Amministrabile",
+        category: "App di Marco's Box",
+        description: "Gestionale condominiale: anagrafica, millesimi, preventivi, rate, incassi e consuntivi. Nessun server: i dati restano sul computer dell'amministratore.",
+        url: "https://github.com/marcogiannini/condominio",
+        confirm: "",
+        tip: "Installato come AppImage nella tua cartella personale.",
+        ubuntu: appimage!(
+            "amministrabile",
+            "https://github.com/marcogiannini/condominio/releases/latest/download/Amministrabile-x86_64.AppImage",
+            "https://raw.githubusercontent.com/marcogiannini/condominio/main/packaging/condominio.png",
+            "Amministrabile",
+            "Gestionale condominiale",
+            "Office;Finance;"
+        ),
+        fedora: appimage!(
+            "amministrabile",
+            "https://github.com/marcogiannini/condominio/releases/latest/download/Amministrabile-x86_64.AppImage",
+            "https://raw.githubusercontent.com/marcogiannini/condominio/main/packaging/condominio.png",
+            "Amministrabile",
+            "Gestionale condominiale",
+            "Office;Finance;"
+        ),
     },
     // ── Suggerimenti
     Entry {
@@ -1239,6 +1463,26 @@ mod tests {
 
     /// Ogni script deve essere valido per bash, ogni id unico e ogni voce presente su entrambe le distro
     /// (salvo i collegamenti specifici di una sola guida).
+    /// Ogni snap ha un'alternativa per le derivate senza snap, e gli script sono validi.
+    #[test]
+    fn alternative_senza_snap_e_mint() {
+        let bash_ok = |sc: &str| std::process::Command::new("bash").args(["-n", "-c", sc]).status().unwrap().success();
+        for e in CATALOG {
+            if let Some(c) = e.ubuntu {
+                if c.kind == Kind::Snap {
+                    let alt = nosnap(e.id).unwrap_or_else(|| panic!("{}: manca l'alternativa senza snap", e.id));
+                    assert_ne!(alt.kind, Kind::Snap, "{}", e.id);
+                    assert!(bash_ok(alt.install) && bash_ok(alt.remove), "{}", e.id);
+                    if let Check::Shell(sh) = alt.check {
+                        assert!(bash_ok(sh), "{}", e.id);
+                    }
+                }
+            }
+        }
+        let m = mint("codecs").unwrap();
+        assert!(m.install.contains("mint-meta-codecs") && bash_ok(m.install));
+    }
+
     #[test]
     fn catalogo_coerente() {
         let mut ids = HashSet::new();

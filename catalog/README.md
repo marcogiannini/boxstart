@@ -68,6 +68,8 @@ Il file viene ignorato se non è JSON valido, se `schema` è più recente di que
   `Coding`, `Giochi`, `Desktop GNOME`, `Utility`, `Suggerimenti`, `ArtCraft`). Una categoria sconosciuta diventa `Utility`.
 - `i18n`: traduzioni in `en`, `fr`, `de`, `es`. Se manca una lingua si usa l'inglese. Quando cambi il testo
   italiano di una voce esistente, aggiungi anche le traduzioni, altrimenti nelle altre lingue resta il testo precedente.
+- `ubuntu_nosnap`: per una voce che su Ubuntu è una snap, i comandi da usare sulle derivate senza snap
+  (Linux Mint, Pop!_OS), di solito un Flatpak.
 - `ubuntu` / `fedora`: i comandi per ogni famiglia. Su una voce esistente sostituiscono quelli interni.
   - `kind`: `apt`, `dnf`, `snap`, `flatpak`, `deb`, `rpm`, `repo`, `script`, `web`, `guide`, `system`.
   - `check`: come capire se è installato: `{"pkg": [...]}` (tutti i pacchetti), `{"pkg_any": [...]}` (almeno uno),

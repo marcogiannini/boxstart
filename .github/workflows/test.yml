@@ -56,6 +56,7 @@ jobs:
           - { image: "ubuntu:26.04", family: ubuntu }
           - { image: "fedora:44", family: fedora }
           - { image: "fedora:45", family: fedora }
+          - { image: "linuxmintd/mint22-amd64", family: mint }
     container:
       image: ${{ matrix.image }}
     env:
@@ -63,12 +64,16 @@ jobs:
       BOXSTART_CATALOG_FILE: ${{ github.workspace }}/catalog/catalog.json
       # evita i limiti dell'API di GitHub per i download dalle release
       GITHUB_TOKEN: ${{ github.token }}
-      UBUNTU_INSTALL: "update,repos,codecs,archives,fonts,aptos,curl,java,libfuse2,chrome,brave,lobase,amule,brasero,calibre,obs,pkgmanager,buildtools,sketchcraft,boxsentry,timeshift,tweaks,flatpak,cleanup"
-      UBUNTU_CHECK: "repos,codecs,archives,fonts,aptos,curl,java,libfuse2,chrome,brave,lobase,amule,brasero,calibre,obs,pkgmanager,buildtools,sketchcraft,boxsentry,timeshift,tweaks,flatpak"
-      UBUNTU_REMOVE: "chrome,brave,aptos,calibre,obs,sketchcraft,boxsentry"
-      FEDORA_INSTALL: "update,repos,codecs,archives,fonts,aptos,curl,java,libfuse2,chrome,brave,lobase,amule,brasero,calibre,gimp,inkscape,vlc,obs,vscode,pkgmanager,buildtools,sketchcraft,boxsentry,timeshift,tweaks,flatpak,cleanup"
-      FEDORA_CHECK: "repos,codecs,archives,fonts,aptos,curl,java,libfuse2,chrome,brave,lobase,amule,brasero,calibre,gimp,inkscape,vlc,obs,vscode,pkgmanager,buildtools,sketchcraft,boxsentry,timeshift,tweaks,flatpak"
-      FEDORA_REMOVE: "chrome,brave,aptos,vscode,vlc,gimp,sketchcraft,boxsentry"
+      UBUNTU_INSTALL: "update,repos,codecs,archives,fonts,aptos,curl,java,libfuse2,chrome,brave,lobase,amule,brasero,calibre,obs,pkgmanager,buildtools,sketchcraft,boxsentry,boxmisura,dropall,amministrabile,timeshift,tweaks,flatpak,cleanup"
+      UBUNTU_CHECK: "repos,codecs,archives,fonts,aptos,curl,java,libfuse2,chrome,brave,lobase,amule,brasero,calibre,obs,pkgmanager,buildtools,sketchcraft,boxsentry,boxmisura,dropall,amministrabile,timeshift,tweaks,flatpak"
+      UBUNTU_REMOVE: "chrome,brave,aptos,calibre,obs,sketchcraft,boxsentry,boxmisura,dropall,amministrabile"
+      # Linux Mint: niente snap (app in Flatpak, VS Code dal repository Microsoft), codec di Mint
+      MINT_INSTALL: "update,codecs,archives,flatpak,vlc,telegram,vscode,dropall,boxsentry"
+      MINT_CHECK: "codecs,archives,flatpak,vlc,telegram,vscode,dropall,boxsentry"
+      MINT_REMOVE: "vlc,telegram,vscode,dropall"
+      FEDORA_INSTALL: "update,repos,codecs,archives,fonts,aptos,curl,java,libfuse2,chrome,brave,lobase,amule,brasero,calibre,gimp,inkscape,vlc,obs,vscode,pkgmanager,buildtools,sketchcraft,boxsentry,boxmisura,dropall,amministrabile,timeshift,tweaks,flatpak,cleanup"
+      FEDORA_CHECK: "repos,codecs,archives,fonts,aptos,curl,java,libfuse2,chrome,brave,lobase,amule,brasero,calibre,gimp,inkscape,vlc,obs,vscode,pkgmanager,buildtools,sketchcraft,boxsentry,boxmisura,dropall,amministrabile,timeshift,tweaks,flatpak"
+      FEDORA_REMOVE: "chrome,brave,aptos,vscode,vlc,gimp,sketchcraft,boxsentry,boxmisura,dropall,amministrabile"
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
@@ -76,7 +81,7 @@ jobs:
           name: pacchetti
           path: pkg
       - name: Installa BoxStart (.deb)
-        if: matrix.family == 'ubuntu'
+        if: matrix.family == 'ubuntu' || matrix.family == 'mint'
         run: |
           export DEBIAN_FRONTEND=noninteractive
           apt-get update
@@ -90,6 +95,13 @@ jobs:
       - name: Prova gli script (Ubuntu)
         if: matrix.family == 'ubuntu'
         run: bash ci/test-scripts.sh "$UBUNTU_INSTALL" "$UBUNTU_CHECK" "$UBUNTU_REMOVE"
+      - name: Prova gli script (Linux Mint)
+        if: matrix.family == 'mint'
+        run: |
+          # deve riconoscere Mint: niente snap e codec di Mint
+          boxstart --offline --list | tee /tmp/list.txt
+          ! grep -q '^tweaks ' /tmp/list.txt || { echo "::error::voci GNOME visibili su Mint"; exit 1; }
+          bash ci/test-scripts.sh "$MINT_INSTALL" "$MINT_CHECK" "$MINT_REMOVE"
       - name: Prova gli script (Fedora)
         if: matrix.family == 'fedora'
         run: bash ci/test-scripts.sh "$FEDORA_INSTALL" "$FEDORA_CHECK" "$FEDORA_REMOVE"

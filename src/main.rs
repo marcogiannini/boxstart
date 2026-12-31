@@ -891,17 +891,8 @@ impl App {
                     "Estás viendo la guía de {d}, pero tu sistema es {p}: la instalación está desactivada."
                 ),
             ),
-            Some(Family::Ubuntu) if self.os.id != "ubuntu" => (
-                pal.warning,
-                pal.warning_bg,
-                trf!(
-                    "{p} è una derivata di Ubuntu/Debian: alcune voci (es. gli snap) potrebbero non essere disponibili.",
-                    "{p} is an Ubuntu/Debian derivative: some items (e.g. snaps) may not be available.",
-                    "{p} est une dérivée d'Ubuntu/Debian : certains éléments (par ex. les snaps) peuvent ne pas être disponibles.",
-                    "{p} ist ein Ubuntu-/Debian-Ableger: Einige Einträge (z. B. Snaps) sind eventuell nicht verfügbar.",
-                    "{p} es una derivada de Ubuntu/Debian: algunos elementos (p. ej. los snaps) pueden no estar disponibles."
-                ),
-            ),
+            // le derivate di Ubuntu vengono gestite da sole (Flatpak, codec di Mint, desktop)
+            Some(Family::Ubuntu) if self.os.id != "ubuntu" => return None,
             Some(Family::Fedora) if self.os.id != "fedora" => (
                 pal.warning,
                 pal.warning_bg,
@@ -1285,230 +1276,365 @@ impl App {
 
     // ───────────────────────────────────────── schermata di benvenuto
 
+    fn card(&self) -> egui::Frame {
+        egui::Frame::new()
+            .fill(self.pal.card)
+            .stroke(Stroke::new(1.0_f32, self.pal.border))
+            .corner_radius(CornerRadius::same(14))
+            .inner_margin(egui::Margin::same(16))
+    }
+
+    fn section_title(&self, ui: &mut egui::Ui, title: &str, sub: &str) {
+        ui.label(RichText::new(title).size(16.0).family(theme::bold()));
+        if !sub.is_empty() {
+            ui.label(RichText::new(sub).size(12.5).color(self.pal.muted));
+        }
+        ui.add_space(8.0);
+    }
+
+    /// Adattamenti automatici per il sistema in uso, da mostrare in alto.
+    fn adaptations(&self) -> Vec<&'static str> {
+        let mut v = Vec::new();
+        if self.os.family == Some(Family::Ubuntu) {
+            if !catalog::snap_available() {
+                v.push(tr!("📦 App in Flatpak al posto delle snap", "📦 Flatpak apps instead of snaps"));
+            }
+            if catalog::is_mint() {
+                v.push(tr!("🎬 Codec di Linux Mint", "🎬 Linux Mint codecs"));
+            }
+        }
+        if self.os.family.is_some() && !catalog::gnome_desktop() {
+            v.push(tr!("🖥 Voci di GNOME nascoste", "🖥 GNOME items hidden"));
+        }
+        v
+    }
+
     fn welcome_view(&mut self, ui: &mut egui::Ui, busy: bool, actions: &mut Vec<Action>) {
-        let pal = self.pal;
         let status_ready = self.status.lock().unwrap().is_some();
         if self.welcome_sel.is_none() && status_ready {
             let sel = self.g().recommended.iter().copied().filter(|id| self.status_of(id) != Some(Status::Installed)).collect();
             self.welcome_sel = Some(sel);
         }
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            let w = ui.available_width().min(640.0);
-            let pad = ((ui.available_width() - w) / 2.0).max(0.0);
+            let full = ui.available_width();
+            let w = (full - 48.0).clamp(320.0, 1060.0);
+            let pad = ((full - w) / 2.0).max(0.0);
             ui.horizontal(|ui| {
                 ui.add_space(pad);
                 ui.vertical(|ui| {
                     ui.set_width(w);
-                    ui.add_space(24.0);
-                    ui.vertical_centered(|ui| {
-                        if let Some((t, s)) = self.logo() {
-                            let h = 58.0;
-                            ui.add(egui::Image::new((t.id(), Vec2::new(s.x / s.y * h, h))));
-                        }
-                        ui.add_space(14.0);
-                        ui.label(RichText::new(tr!("Benvenuto in BoxStart", "Welcome to BoxStart")).size(30.0).family(theme::bold()));
-                        ui.label(
-                            RichText::new(tr!(
-                                "La post-installazione di Linux in un clic, secondo le guide di Marco's Box.",
-                                "Linux post-installation in one click, following Marco's Box guides."
-                            ))
-                            .size(15.0)
-                            .color(pal.muted),
-                        );
-                    });
-                    ui.add_space(20.0);
-
-                    // sistema rilevato
-                    egui::Frame::new()
-                        .fill(pal.card)
-                        .stroke(Stroke::new(1.0_f32, pal.border))
-                        .corner_radius(CornerRadius::same(14))
-                        .inner_margin(egui::Margin::same(16))
-                        .show(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            ui.horizontal(|ui| {
-                                if let Some(t) = &self.distro_logo {
-                                    ui.add(egui::Image::new((t.id(), Vec2::splat(52.0))));
-                                } else {
-                                    let (r, _) = ui.allocate_exact_size(Vec2::splat(52.0), Sense::hover());
-                                    ui.painter().rect_filled(r, CornerRadius::same(12), pal.accent_bg.gamma_multiply(0.2));
-                                    ui.painter().text(r.center(), Align2::CENTER_CENTER, "🐧", FontId::proportional(28.0), pal.accent_text);
-                                }
-                                ui.vertical(|ui| {
-                                    ui.spacing_mut().item_spacing.y = 2.0;
-                                    ui.label(RichText::new(tr!("Sistema rilevato", "Detected system")).size(12.0).color(pal.muted));
-                                    ui.label(RichText::new(&self.os.pretty).size(17.0).family(theme::bold()));
-                                    if self.os.family.is_some() {
-                                        ui.horizontal_wrapped(|ui| {
-                                            ui.label(RichText::new(tr!("Guida consigliata:", "Suggested guide:")).color(pal.muted));
-                                            ui.hyperlink_to(format!("«{}»", self.g().title), self.g().url);
-                                        });
-                                    } else {
-                                        ui.label(
-                                            RichText::new(tr!(
-                                                "BoxStart supporta Ubuntu e Fedora (e derivate): puoi consultare le guide, ma non installare.",
-                                                "BoxStart supports Ubuntu and Fedora (and derivatives): you can browse the guides, but not install."
-                                            ))
-                                            .color(pal.warning),
-                                        );
-                                    }
-                                });
+                    ui.add_space(22.0);
+                    self.welcome_hero(ui);
+                    ui.add_space(16.0);
+                    let wide = w >= 860.0;
+                    let gap = 16.0;
+                    if wide {
+                        let left_w = ((w - gap) * 0.58).floor();
+                        let right_w = w - gap - left_w;
+                        ui.horizontal_top(|ui| {
+                            ui.spacing_mut().item_spacing.x = gap;
+                            ui.vertical(|ui| {
+                                ui.set_width(left_w);
+                                self.welcome_steps(ui, busy, status_ready, actions);
+                                ui.add_space(gap);
+                                self.welcome_profiles(ui, busy, status_ready);
+                            });
+                            ui.vertical(|ui| {
+                                ui.set_width(right_w);
+                                self.welcome_apps(ui, busy, status_ready, actions);
+                                ui.add_space(gap);
+                                self.welcome_news(ui);
+                                ui.add_space(gap);
+                                self.welcome_kofi(ui);
                             });
                         });
-
-                    if self.can_install() {
-                        ui.add_space(18.0);
-                        ui.label(RichText::new(tr!("Per iniziare ti consigliamo", "To get started we recommend")).size(17.0).family(theme::bold()));
-                        ui.label(
-                            RichText::new(tr!(
-                                "I passaggi essenziali della guida. Puoi togliere la spunta a quelli che non ti servono.",
-                                "The essential steps of the guide. Untick anything you don't need."
-                            ))
-                            .color(pal.muted),
-                        );
-                        ui.add_space(6.0);
-                        egui::Frame::new()
-                            .fill(pal.card)
-                            .stroke(Stroke::new(1.0_f32, pal.border))
-                            .corner_radius(CornerRadius::same(14))
-                            .inner_margin(egui::Margin::symmetric(14, 8))
-                            .show(ui, |ui| {
-                                ui.set_width(ui.available_width());
-                                if !status_ready {
-                                    ui.horizontal(|ui| {
-                                        ui.spinner();
-                                        ui.label(tr!("Controllo cosa è già installato…", "Checking what's already installed…"));
-                                    });
-                                    return;
-                                }
-                                let recs: Vec<&'static Item> =
-                                    self.g().recommended.iter().filter_map(|id| self.g().find(id)).collect();
-                                for (n, it) in recs.iter().enumerate() {
-                                    if n > 0 {
-                                        ui.separator();
-                                    }
-                                    ui.horizontal(|ui| {
-                                        let installed = self.status_of(it.id) == Some(Status::Installed);
-                                        let mut on = self.welcome_sel.as_ref().is_some_and(|s| s.contains(it.id));
-                                        if installed {
-                                            let mut t = true;
-                                            self.check(ui, &mut t, false);
-                                        } else if self.check(ui, &mut on, !busy).changed() {
-                                            if let Some(s) = self.welcome_sel.as_mut() {
-                                                if on {
-                                                    s.insert(it.id);
-                                                } else {
-                                                    s.remove(it.id);
-                                                }
-                                            }
-                                        }
-                                        self.item_icon(ui, it, 32.0);
-                                        ui.vertical(|ui| {
-                                            ui.spacing_mut().item_spacing.y = 0.0;
-                                            ui.label(RichText::new(i18n::name(it)).family(theme::bold()));
-                                            ui.label(RichText::new(i18n::description(it)).size(12.5).color(pal.muted));
-                                        });
-                                    });
-                                    if self.status_of(it.id) == Some(Status::Installed) {
-                                        let t = if matches!(it.kind, Kind::System | Kind::Repo) {
-                                            tr!("✔ Già attivo", "✔ Already enabled")
-                                        } else {
-                                            tr!("✔ Già installato", "✔ Already installed")
-                                        };
-                                        ui.horizontal(|ui| {
-                                            ui.add_space(30.0);
-                                            self.pill(ui, t, pal.success, pal.success_bg);
-                                        });
-                                    }
-                                }
-                            });
-                    }
-
-                    ui.add_space(18.0);
-                    ui.horizontal(|ui| {
-                        let n = self.welcome_sel.as_ref().map(|s| s.len()).unwrap_or(0);
+                    } else {
+                        self.welcome_steps(ui, busy, status_ready, actions);
+                        ui.add_space(gap);
+                        self.welcome_apps(ui, busy, status_ready, actions);
+                        ui.add_space(gap);
                         if self.can_install() {
-                            let label = trf!("⬇ Installa il consigliato ({n})", "⬇ Install recommended ({n})", "⬇ Installer la sélection conseillée ({n})", "⬇ Empfohlenes installieren ({n})", "⬇ Instalar lo recomendado ({n})");
-                            if ui.add_enabled(!busy && n > 0, self.primary_button(label).min_size(Vec2::new(0.0, 36.0))).clicked() {
-                                let sel = self.welcome_sel.clone().unwrap_or_default();
-                                let items: Vec<_> = self.g().ordered().into_iter().filter(|i| sel.contains(i.id)).collect();
-                                actions.push(Action::Install(items));
-                                self.welcome = false;
-                            }
+                            self.welcome_profiles(ui, busy, status_ready);
+                            ui.add_space(gap);
                         }
-                        if ui.add(egui::Button::new(tr!("Esplora tutti i programmi →", "Browse all programs →")).min_size(Vec2::new(0.0, 36.0))).clicked() {
-                            self.welcome = false;
-                        }
-                    });
-                    ui.add_space(10.0);
-                    if self.can_install() {
-                        ui.add_space(4.0);
-                        ui.label(RichText::new(tr!("Oppure parti da un profilo pronto:", "Or start from a ready-made profile:")).color(pal.muted));
-                        ui.horizontal_wrapped(|ui| {
-                            for (key, icon, _) in PROFILES {
-                                if ui.add_enabled(!busy && status_ready, egui::Button::new(format!("{icon}  {}", Self::profile_name(key)))).clicked() {
-                                    self.apply_profile(key);
-                                }
-                            }
-                        });
-                        ui.add_space(10.0);
+                        self.welcome_news(ui);
+                        ui.add_space(gap);
+                        self.welcome_kofi(ui);
                     }
-                    let posts = self.posts.lock().unwrap().clone();
-                    if let Some(posts) = posts.filter(|p| !p.is_empty()) {
-                        ui.add_space(8.0);
-                        ui.label(RichText::new(tr!("Ultime da Marco's Box", "Latest from Marco's Box")).size(17.0).family(theme::bold()));
-                        egui::Frame::new()
-                            .fill(pal.card)
-                            .stroke(Stroke::new(1.0_f32, pal.border))
-                            .corner_radius(CornerRadius::same(14))
-                            .inner_margin(egui::Margin::symmetric(14, 10))
-                            .show(ui, |ui| {
-                                ui.set_width(ui.available_width());
-                                for p in &posts {
-                                    ui.hyperlink_to(RichText::new(format!("›  {}", p.title)).color(pal.text), &p.link);
-                                }
-                                ui.add_space(4.0);
-                                ui.hyperlink_to(tr!("Tutti gli articoli e il podcast →", "All articles and the podcast →"), extras::BLOG_URL);
-                            });
-                        ui.add_space(10.0);
-                    }
-                    // donazioni
-                    egui::Frame::new()
-                        .fill(pal.card)
-                        .stroke(Stroke::new(1.0_f32, pal.border))
-                        .corner_radius(CornerRadius::same(14))
-                        .inner_margin(egui::Margin::symmetric(14, 12))
-                        .show(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            ui.horizontal(|ui| {
-                                let text_w = (ui.available_width() - 190.0).max(160.0);
-                                ui.vertical(|ui| {
-                                    ui.set_max_width(text_w);
-                                    ui.label(RichText::new(tr!("BoxStart è gratuito e lo resterà", "BoxStart is free and will stay that way")).family(theme::bold()));
-                                    ui.label(
-                                        RichText::new(tr!(
-                                            "Se ti ha fatto risparmiare tempo, puoi sostenere Marco's Box con un caffè su Ko-fi.",
-                                            "If it saved you time, you can support Marco's Box with a coffee on Ko-fi."
-                                        ))
-                                        .color(pal.muted),
-                                    );
-                                });
-                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                    if ui.add(egui::Button::new(tr!("♥ Sostieni su Ko-fi", "♥ Support on Ko-fi")).min_size(Vec2::new(0.0, 32.0))).clicked() {
-                                        runner::open_url(catalog::KOFI_URL);
-                                    }
-                                });
-                            });
-                        });
-                    ui.add_space(10.0);
+                    ui.add_space(14.0);
                     let mut show = self.settings.show_welcome;
                     if ui.checkbox(&mut show, tr!("Mostra questa schermata all'avvio", "Show this screen at startup")).changed() {
                         self.settings.show_welcome = show;
                         self.settings.save();
                     }
-                    ui.add_space(20.0);
+                    ui.add_space(22.0);
                 });
             });
+        });
+    }
+
+    fn welcome_hero(&mut self, ui: &mut egui::Ui) {
+        let pal = self.pal;
+        let adapt = self.adaptations();
+        let (done, total) = if self.can_install() { self.counts(None) } else { (None, 0) };
+        egui::Frame::new()
+            .fill(pal.accent_bg.gamma_multiply(0.10))
+            .stroke(Stroke::new(1.0_f32, pal.accent_bg.gamma_multiply(0.35)))
+            .corner_radius(CornerRadius::same(16))
+            .inner_margin(egui::Margin::symmetric(20, 18))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    if let Some(t) = &self.distro_logo {
+                        ui.add(egui::Image::new((t.id(), Vec2::splat(64.0))));
+                    } else {
+                        let (r, _) = ui.allocate_exact_size(Vec2::splat(64.0), Sense::hover());
+                        ui.painter().rect_filled(r, CornerRadius::same(14), pal.accent_bg.gamma_multiply(0.25));
+                        ui.painter().text(r.center(), Align2::CENTER_CENTER, "🐧", FontId::proportional(32.0), pal.accent_text);
+                    }
+                    ui.add_space(6.0);
+                    let right_w = if total > 0 && done.is_some() { 190.0 } else { 0.0 };
+                    ui.vertical(|ui| {
+                        ui.set_width((ui.available_width() - right_w).max(200.0));
+                        ui.spacing_mut().item_spacing.y = 3.0;
+                        ui.label(RichText::new(tr!("Benvenuto in BoxStart", "Welcome to BoxStart")).size(26.0).family(theme::bold()));
+                        if self.os.family.is_some() {
+                            ui.horizontal_wrapped(|ui| {
+                                ui.label(RichText::new(&self.os.pretty).family(theme::bold()));
+                                ui.label(RichText::new("·").color(pal.muted));
+                                ui.label(RichText::new(tr!("guida", "guide")).color(pal.muted));
+                                ui.hyperlink_to(self.g().title, self.g().url);
+                            });
+                        } else {
+                            ui.label(RichText::new(&self.os.pretty).family(theme::bold()));
+                            ui.label(
+                                RichText::new(tr!(
+                                    "BoxStart supporta Ubuntu e Fedora (e derivate): puoi consultare le guide, ma non installare.",
+                                    "BoxStart supports Ubuntu and Fedora (and derivatives): you can browse the guides, but not install."
+                                ))
+                                .color(pal.warning),
+                            );
+                        }
+                        if !adapt.is_empty() {
+                            ui.add_space(4.0);
+                            ui.horizontal_wrapped(|ui| {
+                                for a in &adapt {
+                                    self.pill(ui, a, pal.accent_text, pal.accent_bg.gamma_multiply(0.18));
+                                }
+                            })
+                            .response
+                            .on_hover_text(tr!(
+                                "BoxStart si adatta da solo al tuo sistema: propone i pacchetti giusti e nasconde ciò che non serve.",
+                                "BoxStart adapts to your system by itself: it offers the right packages and hides what you don't need."
+                            ));
+                        }
+                    });
+                    if let (Some(d), true) = (done, total > 0) {
+                        ui.vertical(|ui| {
+                            ui.set_width(right_w - 12.0);
+                            ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+                                ui.label(RichText::new(format!("{d}/{total}")).size(26.0).family(theme::bold()).color(pal.accent_text));
+                                ui.label(RichText::new(tr!("voci già a posto", "items already done")).size(12.5).color(pal.muted));
+                                ui.add(egui::ProgressBar::new(d as f32 / total as f32).desired_height(6.0).desired_width(160.0));
+                            });
+                        });
+                    }
+                });
+            });
+    }
+
+    fn welcome_steps(&mut self, ui: &mut egui::Ui, busy: bool, status_ready: bool, actions: &mut Vec<Action>) {
+        let pal = self.pal;
+        self.card().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            if !self.can_install() {
+                self.section_title(ui, tr!("Le guide di Marco's Box", "Marco's Box guides"), "");
+                for g in GUIDES {
+                    ui.hyperlink_to(g.title, g.url);
+                }
+                ui.add_space(10.0);
+                if ui.add(egui::Button::new(tr!("Sfoglia il catalogo →", "Browse the catalog →")).min_size(Vec2::new(0.0, 34.0))).clicked() {
+                    self.welcome = false;
+                }
+                return;
+            }
+            self.section_title(
+                ui,
+                tr!("Primi passi consigliati", "Recommended first steps"),
+                tr!("I passaggi essenziali della guida. Togli la spunta a quelli che non ti servono.", "The essential steps of the guide. Untick anything you don't need."),
+            );
+            if !status_ready {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(tr!("Controllo cosa è già installato…", "Checking what's already installed…"));
+                });
+                return;
+            }
+            let recs: Vec<&'static Item> = self.g().recommended.iter().filter_map(|id| self.g().find(id)).collect();
+            for it in recs {
+                let installed = self.status_of(it.id) == Some(Status::Installed);
+                let row = ui
+                    .horizontal(|ui| {
+                        ui.set_min_height(36.0);
+                        let mut on = self.welcome_sel.as_ref().is_some_and(|s| s.contains(it.id));
+                        if installed {
+                            let mut t = true;
+                            self.check(ui, &mut t, false);
+                        } else if self.check(ui, &mut on, !busy).changed() {
+                            if let Some(s) = self.welcome_sel.as_mut() {
+                                if on {
+                                    s.insert(it.id);
+                                } else {
+                                    s.remove(it.id);
+                                }
+                            }
+                        }
+                        self.item_icon(ui, it, 28.0);
+                        let name = RichText::new(i18n::name(it)).family(theme::bold());
+                        ui.label(if installed { name.color(pal.muted) } else { name });
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if installed {
+                                let t = if matches!(it.kind, Kind::System | Kind::Repo) { tr!("✔ Attivo", "✔ Enabled") } else { tr!("✔ Installato", "✔ Installed") };
+                                self.pill(ui, t, pal.success, pal.success_bg);
+                            }
+                        });
+                    })
+                    .response;
+                row.on_hover_text(i18n::description(it));
+            }
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                let n = self.welcome_sel.as_ref().map(|s| s.len()).unwrap_or(0);
+                let label = trf!("⬇ Installa ({n})", "⬇ Install ({n})", "⬇ Installer ({n})", "⬇ Installieren ({n})", "⬇ Instalar ({n})");
+                if ui.add_enabled(!busy && n > 0, self.primary_button(label).min_size(Vec2::new(150.0, 38.0))).clicked() {
+                    let sel = self.welcome_sel.clone().unwrap_or_default();
+                    let items: Vec<_> = self.g().ordered().into_iter().filter(|i| sel.contains(i.id)).collect();
+                    actions.push(Action::Install(items));
+                    self.welcome = false;
+                }
+                if ui.add(egui::Button::new(tr!("Tutto il catalogo →", "Full catalog →")).min_size(Vec2::new(0.0, 38.0))).clicked() {
+                    self.welcome = false;
+                }
+            });
+        });
+    }
+
+    fn welcome_profiles(&mut self, ui: &mut egui::Ui, busy: bool, status_ready: bool) {
+        if !self.can_install() {
+            return;
+        }
+        let pal = self.pal;
+        self.card().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            self.section_title(
+                ui,
+                tr!("Profili pronti", "Ready-made profiles"),
+                tr!("Seleziona in un clic i programmi per quello che fai.", "Select the programs for what you do in one click."),
+            );
+            let gap = 10.0;
+            let tile_w = ((ui.available_width() - gap) / 2.0).floor();
+            for row in PROFILES.chunks(2) {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    for (key, icon, ids) in row {
+                        let n = ids.iter().filter(|id| self.g().find(id).is_some()).count();
+                        let (rect, resp) = ui.allocate_exact_size(Vec2::new(tile_w, 58.0), if busy || !status_ready { Sense::hover() } else { Sense::click() });
+                        let hover = resp.hovered() && !busy;
+                        let p = ui.painter();
+                        p.rect_filled(rect, CornerRadius::same(12), if hover { pal.button_hover } else { pal.button });
+                        if hover {
+                            p.rect_stroke(rect, CornerRadius::same(12), Stroke::new(1.0_f32, pal.accent_bg), egui::StrokeKind::Inside);
+                        }
+                        p.text(rect.left_center() + Vec2::new(16.0, 0.0), Align2::LEFT_CENTER, *icon, FontId::proportional(22.0), pal.accent_text);
+                        p.text(rect.left_center() + Vec2::new(50.0, -9.0), Align2::LEFT_CENTER, Self::profile_name(key), FontId::new(14.5, theme::bold()), pal.text);
+                        let sub = trf!("{n} programmi", "{n} programs", "{n} programmes", "{n} Programme", "{n} programas");
+                        p.text(rect.left_center() + Vec2::new(50.0, 10.0), Align2::LEFT_CENTER, sub, FontId::proportional(12.0), pal.muted);
+                        if resp.clicked() {
+                            self.apply_profile(key);
+                        }
+                        resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+                    }
+                });
+                ui.add_space(gap);
+            }
+        });
+    }
+
+    fn welcome_apps(&mut self, ui: &mut egui::Ui, busy: bool, status_ready: bool, actions: &mut Vec<Action>) {
+        let pal = self.pal;
+        let apps: Vec<&'static Item> = ["boxsentry", "boxmisura", "dropall", "amministrabile"].iter().filter_map(|id| self.g().find(id)).collect();
+        if apps.is_empty() {
+            return;
+        }
+        let can = self.can_install();
+        self.card().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            self.section_title(
+                ui,
+                tr!("Le altre app di Marco's Box", "More apps by Marco's Box"),
+                tr!("Programmi liberi per Linux, dallo stesso autore di BoxStart.", "Free programs for Linux, by the author of BoxStart."),
+            );
+            for it in apps {
+                let installed = self.status_of(it.id) == Some(Status::Installed);
+                let row = ui
+                    .horizontal(|ui| {
+                        ui.set_min_height(40.0);
+                        self.item_icon(ui, it, 32.0);
+                        ui.label(RichText::new(i18n::name(it)).family(theme::bold()));
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if installed {
+                                self.pill(ui, tr!("✔ Installata", "✔ Installed"), pal.success, pal.success_bg);
+                            } else if can {
+                                if ui.add_enabled(!busy && status_ready, egui::Button::new(tr!("Installa", "Install"))).clicked() {
+                                    actions.push(Action::Install(vec![it]));
+                                }
+                            }
+                        });
+                    })
+                    .response;
+                row.on_hover_text(i18n::description(it));
+            }
+        });
+    }
+
+    fn welcome_news(&mut self, ui: &mut egui::Ui) {
+        let pal = self.pal;
+        let posts = self.posts.lock().unwrap().clone();
+        self.card().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            self.section_title(ui, tr!("Ultime da Marco's Box", "Latest from Marco's Box"), "");
+            match posts.filter(|p| !p.is_empty()) {
+                Some(posts) => {
+                    for p in posts.iter().take(4) {
+                        ui.hyperlink_to(RichText::new(format!("›  {}", p.title)).color(pal.text), &p.link);
+                    }
+                }
+                None => {
+                    ui.label(RichText::new(tr!("Guide, recensioni e il podcast su Linux e open source.", "Guides, reviews and the podcast about Linux and open source.")).color(pal.muted));
+                }
+            }
+            ui.add_space(6.0);
+            ui.hyperlink_to(tr!("Tutti gli articoli e il podcast →", "All articles and the podcast →"), extras::BLOG_URL);
+        });
+    }
+
+    fn welcome_kofi(&mut self, ui: &mut egui::Ui) {
+        let pal = self.pal;
+        self.card().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(RichText::new(tr!("BoxStart è gratuito e lo resterà", "BoxStart is free and will stay that way")).family(theme::bold()));
+            ui.label(
+                RichText::new(tr!(
+                    "Se ti ha fatto risparmiare tempo, puoi sostenere Marco's Box con un caffè su Ko-fi.",
+                    "If it saved you time, you can support Marco's Box with a coffee on Ko-fi."
+                ))
+                .size(12.5)
+                .color(pal.muted),
+            );
+            ui.add_space(8.0);
+            if ui.add(egui::Button::new(tr!("♥ Sostieni su Ko-fi", "♥ Support on Ko-fi")).min_size(Vec2::new(0.0, 32.0))).clicked() {
+                runner::open_url(catalog::KOFI_URL);
+            }
         });
     }
 

@@ -3,6 +3,27 @@
 Tutte le modifiche rilevanti di BoxStart. Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/)
 e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## [2.3.0] — 2026-12-31
+
+### Aggiunto
+- **Derivate senza snap** (Linux Mint, Pop!_OS e qualsiasi sistema senza il comando `snap`): Telegram, GIMP,
+  Inkscape, Blender, VLC, Kdenlive e Audacity vengono proposti in Flatpak da Flathub; Visual Studio Code dal
+  repository ufficiale di Microsoft. Il catalogo online può indicare l'alternativa con `ubuntu_nosnap`.
+- **Linux Mint**: i codec si installano con il metapacchetto `mint-meta-codecs`.
+- **Personalizzazioni di GNOME solo su GNOME**: nascoste su Linux Mint, Pop!_OS e sui desktop diversi da GNOME
+  (KDE, Xfce, Cinnamon…).
+- **Categoria «App di Marco's Box»** con BoxSentry, **BoxMisura** (.deb/.rpm) e **Amministrabile** (AppImage);
+  **Dropall** (AppImage) nella nuova categoria «Download e P2P». Le AppImage vanno in `~/.local/bin` con icona e voce
+  nel menu, così possono aggiornarsi da sole.
+- Test automatici anche su **Linux Mint 22** e per le nuove app.
+
+### Modificato
+- **Schermata di benvenuto rifatta**: su due colonne, con il sistema rilevato e gli adattamenti in alto, i primi
+  passi compatti (la descrizione compare passandoci sopra), i profili come riquadri, le app di Marco's Box, le
+  ultime notizie del blog e Ko-fi.
+- **Tema scuro come predefinito** per chi apre BoxStart la prima volta.
+- Sulle derivate di Ubuntu non compare più l'avviso sulle snap: BoxStart si adatta da solo.
+
 ## [2.2.2] — 2026-12-25
 
 ### Aggiunto
@@ -113,6 +134,7 @@ Trovati dai nuovi test reali:
 - Prima versione: guide post-installazione di Ubuntu e Fedora, riconoscimento della distribuzione,
   pacchetti `.deb` e `.rpm`.
 
+[2.3.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.3.0
 [2.2.2]: https://github.com/marcogiannini/boxstart/releases/tag/v2.2.2
 [2.2.1]: https://github.com/marcogiannini/boxstart/releases/tag/v2.2.1
 [2.2.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.2.0

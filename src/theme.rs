@@ -269,7 +269,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: ThemeMode::Auto, show_welcome: true, check_updates: true, snapshot: true, online_catalog: true }
+        Self { theme: ThemeMode::Dark, show_welcome: true, check_updates: true, snapshot: true, online_catalog: true }
     }
 }
 
