@@ -260,6 +260,8 @@ Mint, Zorin OS and Pop!_OS); Fedora 44 and 45 (and derivatives). Older releases 
   notifications; «Show commands» displays exactly what will run.
 - Self-updating: it checks for a new release at startup and installs it with one click, after verifying
   its SHA256 checksum.
+- Adapts to your distro: Flatpak apps instead of snaps on Linux Mint, Pop!_OS and other snap-free derivatives, `mint-meta-codecs` on Mint, GNOME tweaks only on GNOME.
+- Marco's Box apps (BoxSentry, BoxMisura, Dropall, Amministrabile) one click away from the welcome screen.
 - Online-updated catalog: fixes and new programs arrive without waiting for a new release
   ([format](catalog/README.md)).
 - Every change, and every week, the scripts are really run in Ubuntu and Fedora containers on GitHub Actions.
@@ -304,6 +306,8 @@ Linux Mint, Zorin OS, Pop!_OS) ; Fedora 44 et 45 (et dérivées).
 - Profils prêts à l'emploi, point de restauration Timeshift avant chaque opération, export/import des choix,
   pilotes NVIDIA, micrologiciel, pare-feu, outils GNOME et ligne de commande (`boxstart --help`).
 - Mise à jour automatique de BoxStart en un clic, avec vérification SHA256 du paquet.
+- S'adapte à la distribution : applis Flatpak au lieu des snaps sur Linux Mint, Pop!_OS et les dérivées sans snap, `mint-meta-codecs` sur Mint, réglages GNOME seulement sur GNOME.
+- Les applis de Marco's Box (BoxSentry, BoxMisura, Dropall, Amministrabile) à un clic depuis l'écran d'accueil.
 - Catalogue mis à jour en ligne : corrections et nouveaux programmes sans attendre une nouvelle version.
 - Interface en français, anglais, italien, allemand et espagnol selon la langue du système (anglais par défaut).
 
@@ -340,6 +344,8 @@ Zorin OS, Pop!_OS); Fedora 44 und 45 (und Ableger).
 - Fertige Profile, Timeshift-Wiederherstellungspunkt vor jedem Vorgang, Export/Import der Auswahl,
   NVIDIA-Treiber, Firmware, Firewall, GNOME-Werkzeuge und Kommandozeile (`boxstart --help`).
 - Automatische Aktualisierung von BoxStart mit einem Klick, mit SHA256-Prüfung des Pakets.
+- Passt sich der Distribution an: Flatpak-Apps statt Snaps unter Linux Mint, Pop!_OS und Derivaten ohne Snap, `mint-meta-codecs` unter Mint, GNOME-Anpassungen nur unter GNOME.
+- Die Apps von Marco's Box (BoxSentry, BoxMisura, Dropall, Amministrabile) mit einem Klick vom Startbildschirm.
 - Online aktualisierter Katalog: Korrekturen und neue Programme ohne neue Version.
 - Oberfläche auf Deutsch, Englisch, Italienisch, Französisch und Spanisch je nach Systemsprache
   (sonst Englisch).
@@ -378,6 +384,8 @@ Zorin OS, Pop!_OS); Fedora 44 y 45 (y derivadas).
   elecciones, controladores NVIDIA, firmware, cortafuegos, herramientas de GNOME y línea de comandos
   (`boxstart --help`).
 - Actualización automática de BoxStart con un clic, con comprobación SHA256 del paquete.
+- Se adapta a la distribución: apps Flatpak en lugar de snaps en Linux Mint, Pop!_OS y derivadas sin snap, `mint-meta-codecs` en Mint, ajustes de GNOME solo en GNOME.
+- Las apps de Marco's Box (BoxSentry, BoxMisura, Dropall, Amministrabile) a un clic desde la pantalla de bienvenida.
 - Catálogo actualizado en línea: correcciones y programas nuevos sin esperar una nueva versión.
 - Interfaz en español, inglés, italiano, francés y alemán según el idioma del sistema (inglés por defecto).
 
