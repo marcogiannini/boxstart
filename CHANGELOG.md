@@ -24,6 +24,11 @@ e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 - **Tema scuro come predefinito** per chi apre BoxStart la prima volta.
 - Sulle derivate di Ubuntu non compare più l'avviso sulle snap: BoxStart si adatta da solo.
 
+### Corretto
+- I programmi scaricati dalle release GitHub (BoxSentry, BoxMisura, SketchCraft) non si installavano sui sistemi
+  senza `curl` quando l'API di GitHub rifiutava la richiesta per il limite di accessi: ora `curl` viene installato
+  se manca e, senza API, l'elenco dei file viene letto dalla pagina della release. Trovato dai test su Linux Mint.
+
 ## [2.2.2] — 2026-12-25
 
 ### Aggiunto

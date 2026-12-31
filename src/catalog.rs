@@ -411,9 +411,13 @@ macro_rules! gh_release {
     (deb, $repo:literal) => {
         apt!(
             "A=$(dpkg --print-architecture); REPO=", $repo, "; ",
+            "command -v curl >/dev/null 2>&1 || apt-get install -y curl >/dev/null 2>&1 || { apt-get update >/dev/null 2>&1 && apt-get install -y curl >/dev/null 2>&1; }; ",
             "get() { if command -v curl >/dev/null 2>&1; then curl -fsSL -H 'Accept: application/vnd.github+json' ${GITHUB_TOKEN:+-H \"Authorization: Bearer $GITHUB_TOKEN\"} \"$1\"; else wget -qO- \"$1\"; fi; }; ",
             "URL=$( { get \"https://api.github.com/repos/$REPO/releases/latest\"; get \"https://api.github.com/repos/$REPO/releases?per_page=10\"; } 2>/dev/null ",
             "| grep -oE '\"browser_download_url\": *\"[^\"]+_'\"$A\"'\\.deb\"' | grep -v dbgsym | head -n1 | sed -E 's/.*\"(https[^\"]+)\"$/\\1/' ); ",
+            // senza API (limite di richieste): elenco dei file dalla pagina della release
+            "[ -n \"$URL\" ] || { TAG=$(curl -fsSLI -o /dev/null -w '%{url_effective}' \"https://github.com/$REPO/releases/latest\" | sed 's#.*/tag/##'); ",
+            "URL=$(curl -fsSL \"https://github.com/$REPO/releases/expanded_assets/$TAG\" | grep -oE 'href=\"/[^\"]+_'\"$A\"'\\.deb\"' | grep -v dbgsym | head -n1 | sed -E 's#href=\"([^\"]+)\"#https://github.com\\1#'); }; ",
             "[ -n \"$URL\" ] || { echo \"✖ Nessun pacchetto .deb per $A su github.com/$REPO\"; exit 1; }; ",
             "T=$(mktemp -d); chmod 755 \"$T\"; trap 'rm -rf \"$T\"' EXIT; echo \"Download: $URL\"; ",
             "if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar -o \"$T/pkg.deb\" \"$URL\"; else wget -nv -O \"$T/pkg.deb\" \"$URL\"; fi || exit 1; ",
@@ -423,9 +427,12 @@ macro_rules! gh_release {
     (rpm, $repo:literal) => {
         concat!(
             "A=$(uname -m); REPO=", $repo, "; ",
+            "command -v curl >/dev/null 2>&1 || dnf install -y curl >/dev/null 2>&1; ",
             "get() { if command -v curl >/dev/null 2>&1; then curl -fsSL -H 'Accept: application/vnd.github+json' ${GITHUB_TOKEN:+-H \"Authorization: Bearer $GITHUB_TOKEN\"} \"$1\"; else wget -qO- \"$1\"; fi; }; ",
             "URL=$( { get \"https://api.github.com/repos/$REPO/releases/latest\"; get \"https://api.github.com/repos/$REPO/releases?per_page=10\"; } 2>/dev/null ",
             "| grep -oE '\"browser_download_url\": *\"[^\"]+\\.'\"$A\"'\\.rpm\"' | grep -v debug | head -n1 | sed -E 's/.*\"(https[^\"]+)\"$/\\1/' ); ",
+            "[ -n \"$URL\" ] || { TAG=$(curl -fsSLI -o /dev/null -w '%{url_effective}' \"https://github.com/$REPO/releases/latest\" | sed 's#.*/tag/##'); ",
+            "URL=$(curl -fsSL \"https://github.com/$REPO/releases/expanded_assets/$TAG\" | grep -oE 'href=\"/[^\"]+\\.'\"$A\"'\\.rpm\"' | grep -v debug | head -n1 | sed -E 's#href=\"([^\"]+)\"#https://github.com\\1#'); }; ",
             "[ -n \"$URL\" ] || { echo \"✖ Nessun pacchetto .rpm per $A su github.com/$REPO\"; exit 1; }; ",
             "T=$(mktemp -d); trap 'rm -rf \"$T\"' EXIT; echo \"Download: $URL\"; ",
             "if command -v curl >/dev/null 2>&1; then curl -fL --progress-bar -o \"$T/pkg.rpm\" \"$URL\"; else wget -nv -O \"$T/pkg.rpm\" \"$URL\"; fi || exit 1; ",
