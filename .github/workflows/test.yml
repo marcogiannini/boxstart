@@ -43,7 +43,7 @@ jobs:
           retention-days: 7
 
   scripts:
-    name: Script su ${{ matrix.image }}
+    name: Script su ${{ matrix.label || matrix.image }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -56,7 +56,8 @@ jobs:
           - { image: "ubuntu:26.04", family: ubuntu }
           - { image: "fedora:44", family: fedora }
           - { image: "fedora:45", family: fedora }
-          - { image: "linuxmintd/mint22-amd64", family: mint }
+          # Linux Mint 22 non ha immagini Docker ufficiali: base Ubuntu 24.04 + repository e identità di Mint
+          - { image: "ubuntu:24.04", family: mint, label: "Linux Mint 22.2" }
     container:
       image: ${{ matrix.image }}
     env:
@@ -80,6 +81,14 @@ jobs:
         with:
           name: pacchetti
           path: pkg
+      - name: Trasforma il container in Linux Mint 22.2
+        if: matrix.family == 'mint'
+        run: |
+          echo 'deb [trusted=yes] http://packages.linuxmint.com zara main upstream import backport' > /etc/apt/sources.list.d/official-package-repositories.list
+          mkdir -p /etc/linuxmint /etc/apt/preferences.d
+          printf '%s\n' 'RELEASE=22.2' 'CODENAME=zara' 'EDITION="Cinnamon"' > /etc/linuxmint/info
+          printf '%s\n' 'Package: snapd' 'Pin: release a=*' 'Pin-Priority: -10' > /etc/apt/preferences.d/nosnap.pref
+          printf '%s\n' 'NAME="Linux Mint"' 'VERSION="22.2 (Zara)"' 'ID=linuxmint' 'ID_LIKE="ubuntu debian"' 'PRETTY_NAME="Linux Mint 22.2"' 'VERSION_ID="22.2"' 'UBUNTU_CODENAME=noble' 'VERSION_CODENAME=zara' > /etc/os-release
       - name: Installa BoxStart (.deb)
         if: matrix.family == 'ubuntu' || matrix.family == 'mint'
         run: |
@@ -99,7 +108,6 @@ jobs:
         if: matrix.family == 'mint'
         run: |
           # deve riconoscere Mint: niente snap e codec di Mint
-          cat /etc/os-release; cat /etc/lsb-release 2>/dev/null; ls /etc/linuxmint 2>/dev/null || true
           boxstart --offline --list | tee /tmp/list.txt
           ! grep -q '^tweaks ' /tmp/list.txt || { echo "::error::voci GNOME visibili su Mint"; exit 1; }
           bash ci/test-scripts.sh "$MINT_INSTALL" "$MINT_CHECK" "$MINT_REMOVE"
