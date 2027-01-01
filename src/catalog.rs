@@ -462,10 +462,12 @@ macro_rules! appimage {
                 "asu mkdir -p \"$B\" \"$D\" \"$I\" || exit 1; ",
                 "T=$(mktemp -d); chmod 755 \"$T\"; trap 'rm -rf \"$T\"' EXIT; echo \"Download: ", $url, "\"; ",
                 "dl '", $url, "' \"$T/app\" || exit 1; ",
-                "dl '", $icon, "' \"$T/icon.png\" || true; ",
+                "dl '", $icon, "' \"$T/icon.png\" || echo '⚠ Icona non scaricata: nel menu comparirà quella generica. Reinstalla per riprovare.'; ",
                 "install -m 755 \"$T/app\" \"$B/$N.AppImage\" && { [ -s \"$T/icon.png\" ] && install -m 644 \"$T/icon.png\" \"$I/$N.png\"; true; } && ",
                 "printf '%s\\n' '[Desktop Entry]' 'Type=Application' 'Name=", $name, "' 'Comment=", $comment, "' \"Exec=$B/$N.AppImage %U\" \"Icon=$N\" 'Terminal=false' 'Categories=", $cats, "' > \"$D/$N.desktop\" || exit 1; ",
                 "[ \"$U\" = 0 ] || chown \"$U:$(id -g \"$U\")\" \"$B/$N.AppImage\" \"$D/$N.desktop\" \"$I/$N.png\" 2>/dev/null; ",
+                // i menu rileggono le icone solo se cambia la data della cartella del tema
+                "asu touch \"${I%/256x256/apps}\"; ",
                 "command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database \"$D\" >/dev/null 2>&1; ",
                 "echo \"✔ $B/$N.AppImage\""
             ),
