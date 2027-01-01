@@ -66,6 +66,9 @@
         <p>Corretta l'icona generica nel menu per le app installate come AppImage.</p>
       </description>
     </release>
+    <release version="2.3.1" date="2027-01-01">
+      <description><p>Nuova icona del programma.</p></description>
+    </release>
     <release version="2.3.0" date="2026-12-31">
       <description><p>App in Flatpak sulle derivate senza snap, codec di Linux Mint, voci GNOME solo su GNOME, le app di Marco's Box e una nuova schermata di benvenuto.</p></description>
     </release>

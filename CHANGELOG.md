@@ -9,6 +9,12 @@ e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 - Le app installate come AppImage (Dropall, Amministrabile) potevano comparire nel menu con l'icona generica: ora
   BoxStart fa rileggere le icone al sistema e avvisa se l'icona non è stata scaricata.
 
+## [2.3.1] — 2027-01-01
+
+### Modificato
+- **Nuova icona**: la scatola di Marco's Box con il prompt `>_`, il coperchio che si apre e la luce che esce,
+  su fondo scuro. C'è anche la versione vettoriale (`hicolor/scalable/apps/boxstart.svg`), nitida a ogni dimensione.
+
 ## [2.3.0] — 2026-12-31
 
 ### Aggiunto
@@ -145,6 +151,7 @@ Trovati dai nuovi test reali:
 - Prima versione: guide post-installazione di Ubuntu e Fedora, riconoscimento della distribuzione,
   pacchetti `.deb` e `.rpm`.
 
+[2.3.1]: https://github.com/marcogiannini/boxstart/releases/tag/v2.3.1
 [2.3.1]: https://github.com/marcogiannini/boxstart/releases/tag/v2.3.1
 [2.3.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.3.0
 [2.2.2]: https://github.com/marcogiannini/boxstart/releases/tag/v2.2.2

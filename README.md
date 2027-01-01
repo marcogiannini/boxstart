@@ -5,6 +5,8 @@
   </picture>
 </p>
 
+<p align="center"><img src="docs/icon.svg" alt="Icona di BoxStart" width="112"></p>
+
 <h1 align="center">BoxStart</h1>
 
 <p align="center"><b>La post-installazione di Linux in un clic, secondo le guide di <a href="https://www.marcosbox.com">Marco's Box</a>.</b><br>
