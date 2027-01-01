@@ -3,7 +3,7 @@
 Tutte le modifiche rilevanti di BoxStart. Il formato segue [Keep a Changelog](https://keepachangelog.com/it-IT/1.1.0/)
 e le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
-## [Non pubblicato]
+## [2.3.1] — 2027-01-01
 
 ### Corretto
 - Le app installate come AppImage (Dropall, Amministrabile) potevano comparire nel menu con l'icona generica: ora
@@ -145,6 +145,7 @@ Trovati dai nuovi test reali:
 - Prima versione: guide post-installazione di Ubuntu e Fedora, riconoscimento della distribuzione,
   pacchetti `.deb` e `.rpm`.
 
+[2.3.1]: https://github.com/marcogiannini/boxstart/releases/tag/v2.3.1
 [2.3.0]: https://github.com/marcogiannini/boxstart/releases/tag/v2.3.0
 [2.2.2]: https://github.com/marcogiannini/boxstart/releases/tag/v2.2.2
 [2.2.1]: https://github.com/marcogiannini/boxstart/releases/tag/v2.2.1
